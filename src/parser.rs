@@ -905,6 +905,11 @@ impl Parser {
                         let expr = self.finalize_expr(parts, expr);
                         return Ok((expr, next));
                     },
+                    Some(Token::Question) => {
+                        let locals = self.locals.len();
+                        expr = try_expression(locals, self.line, expr);
+                        continue;
+                    }
                     Some(other) => other,
                     None => {
                         let expr = wrap_negate(negate, expr);
@@ -1103,6 +1108,22 @@ impl Parser {
         assert!(parts.is_empty());
         last_part
     }
+}
+
+fn try_expression(locals: usize, line: usize, inner: Expression) -> Expression {
+    use crate::builtin::BuiltInType;
+    let void_type = BuiltInType::Void as TypeIndex;
+
+    let store_st = Statement { data: StatementData::LocalPush(vec![], Some(inner)), line };
+    let load_ex = Expression::Local(locals);
+
+    let return_st = Statement { data: StatementData::Return(None), line };
+    let arm_none = (vec![void_type], Expression::Block(vec![return_st]));
+    let arm_some = (vec![], load_ex.clone());
+
+    let match_ex = Expression::Match(Box::new(load_ex), vec![arm_none, arm_some]);
+    let match_st = Statement { data: StatementData::Eval(match_ex), line };
+    Expression::Block(vec![store_st, match_st])
 }
 
 fn parse_i128(text: &str) -> Result<Option<i128>, ()> {
