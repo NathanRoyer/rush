@@ -61,9 +61,11 @@ impl int {
     fn negate;
     fn from = int_from;
     fn abs(self) -> any_int;
-    fn add(self, other: any_num) -> any_num;
+    fn add(self, other: any_num) -> opt_num;
     fn clamp(self, min: int, max: int) -> int;
-    fn subtract(self, other: any_num) -> any_num;
+    fn divide(self, other: any_num) -> opt_num;
+    fn subtract(self, other: any_num) -> opt_num;
+    fn multiply(self, other: any_num) -> opt_num;
 }
 
 impl reg {
@@ -75,9 +77,11 @@ impl reg {
 
     fn negate;
     fn from = reg_from;
-    fn add(self, other: any_num) -> any_num;
+    fn add(self, other: any_num) -> opt_num;
     fn clamp(self, min: reg, max: reg) -> reg;
-    fn subtract(self, other: any_num) -> any_num;
+    fn divide(self, other: any_num) -> opt_num;
+    fn subtract(self, other: any_num) -> opt_num;
+    fn multiply(self, other: any_num) -> opt_num;
 }
 
 impl f64 {
@@ -90,9 +94,11 @@ impl f64 {
     fn negate;
     fn from = f64_from;
     fn abs(self) -> f64;
-    fn add(self, other: any_num) -> any_num;
+    fn add(self, other: any_num) -> opt_num;
     fn clamp(self, min: f64, max: f64) -> f64;
-    fn subtract(self, other: any_num) -> any_num;
+    fn divide(self, other: any_num) -> opt_num;
+    fn subtract(self, other: any_num) -> opt_num;
+    fn multiply(self, other: any_num) -> opt_num;
 
     fn round(self) -> any_int;
     fn floor(self) -> any_int;
@@ -517,6 +523,7 @@ fn println();
 
 type any_int = reg | int;
 type any_num = reg | int | f64;
+type opt_num = reg | int | f64 | void;
 
 /* todo
 

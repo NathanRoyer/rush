@@ -29,7 +29,7 @@ impl Test {
 
 fn alter_and_sum(map: Test) -> int {
     map.b = FIVE - 20;
-    Test::sum(map)
+    map.sum()
 }
 
 fn main() {
@@ -62,8 +62,8 @@ fn main() {
     }
 
     /* FOR + MAP ENTRIES */
-    for key in test.iter() {
-        println("in map: {key}");
+    for struct_member in test.iter() {
+        println("in map: {struct_member}");
     }
 
     /* FOR + VEC ENTRIES */
@@ -72,4 +72,16 @@ fn main() {
     for key in vec.iter() {
         println("in vec: {key}");
     }
+
+    /* STRING METHODS */
+    let start = vs.split_once("greater");
+    match start {
+        Str => println("split_once: '{start}' => '{vs}'"),
+        any => println("split_once: not found"),
+    };
+
+    /* PRIORITIES */
+    let result = 5 + 0 * 3;
+    let expected = result == 5;
+    println("priorities: {result}; expected = {expected}");
 }

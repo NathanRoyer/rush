@@ -51,6 +51,42 @@ pub fn subtract(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(result.unwrap_or_default()))
 }
 
+pub fn multiply(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let [a, b] = parameters.as_slice() else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let Some(pair) = prep_num(&a.built_in, &b.built_in) else {
+        return Err(Panic::new("unsupported values", []));
+    };
+
+    let result = match pair {
+        Pair::Int(a, b) => a.checked_mul(b).map(BuiltIn::Int),
+        Pair::Reg(a, b) => a.checked_mul(b).map(BuiltIn::Reg),
+        Pair::Float(a, b) => Some(BuiltIn::Float(a * b)),
+    };
+
+    Ok(Value::from(result.unwrap_or_default()))
+}
+
+pub fn divide(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let [a, b] = parameters.as_slice() else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let Some(pair) = prep_num(&a.built_in, &b.built_in) else {
+        return Err(Panic::new("unsupported values", []));
+    };
+
+    let result = match pair {
+        Pair::Int(a, b) => a.checked_div(b).map(BuiltIn::Int),
+        Pair::Reg(a, b) => a.checked_div(b).map(BuiltIn::Reg),
+        Pair::Float(a, b) => Some(BuiltIn::Float(a / b)),
+    };
+
+    Ok(Value::from(result.unwrap_or_default()))
+}
+
 pub fn clamp(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [this, min, max] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
