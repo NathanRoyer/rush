@@ -567,19 +567,36 @@ impl Parser {
 
     fn resolve(&mut self, name: NameIndex, iter: &mut Tokens) -> Res<Option<Item>> {
         let mut path = self.current_path.clone();
+        let mut in_std = false;
         path.push(name);
 
         loop {
-            let other = loop {
+            let item = loop {
                 match self.context.resolver.get(path.as_slice()) {
                     Some(Item::Redirect(dst)) => path = dst.to_vec(),
-                    Some(other) => break other,
-                    None => return Ok(None),
+                    Some(other) => break Some(other),
+                    None => break None,
                 }
             };
 
-            if other != &Item::Group {
-                break Ok(Some(other.clone()));
+            if item.is_none() && in_std {
+                return Ok(None);
+            }
+
+            // fallback: look in std (prelude effect)
+            let Some(item) = item else {
+                let std_name = self.get_name("std")?;
+
+                path.clear();
+                path.push(std_name);
+                path.push(name);
+
+                in_std = true;
+                continue;
+            };
+
+            if item != &Item::Group {
+                break Ok(Some(item.clone()));
             }
 
             let Some(Token::Path) = iter.next().map(tok) else {
