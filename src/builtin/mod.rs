@@ -7,7 +7,7 @@ use std::sync::Arc;
 pub use store::{Stores, Entry, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::dump;
 
-use util::{println, dump_entry, get, set, ordering, different, len, has, nth};
+use util::{println, dump_entry, get, set, ordering, different, len, has, nth, find_str, copy_str, cut_str};
 use math::{add, subtract, clamp, abs};
 
 use math::{OP_ROUND, OP_FLOOR, OP_FRACT, OP_CEIL, f64_op};
@@ -93,6 +93,9 @@ pub fn init(ctx: &mut Context) {
     ctx.built_in_funcs.insert("abs", abs);
     ctx.built_in_funcs.insert("len", len);
     ctx.built_in_funcs.insert("has", has);
+    ctx.built_in_funcs.insert("find", find_str);
+    ctx.built_in_funcs.insert("copy", copy_str);
+    ctx.built_in_funcs.insert("cut", cut_str);
 
     ctx.built_in_funcs.insert("nth_key", nth::<true>);
     ctx.built_in_funcs.insert("nth_value", nth::<false>);

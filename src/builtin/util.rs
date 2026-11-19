@@ -355,7 +355,6 @@ pub const T_REG: usize = 1;
 pub const T_INT: usize = 2;
 
 pub fn num_from<const T: usize>(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-
     let [value] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
@@ -364,6 +363,7 @@ pub fn num_from<const T: usize>(_engine: &mut Engine, parameters: Vec<Value>) ->
         () if T == T_F64 => match &value.built_in {
             BuiltIn::Reg(reg) => BuiltIn::Float(*reg as f64),
             BuiltIn::Int(int) => BuiltIn::Float(*int as f64),
+            BuiltIn::Float(f) => BuiltIn::Float(*f),
             _ => BuiltIn::None,
         },
         () if T == T_INT => match &value.built_in {
@@ -374,6 +374,7 @@ pub fn num_from<const T: usize>(_engine: &mut Engine, parameters: Vec<Value>) ->
                     .then_some(BuiltIn::Int(trial))
                     .unwrap_or_default()
             },
+            BuiltIn::Int(int) => BuiltIn::Int(*int),
             _ => BuiltIn::None,
         },
         () if T == T_REG => match &value.built_in {
@@ -389,10 +390,91 @@ pub fn num_from<const T: usize>(_engine: &mut Engine, parameters: Vec<Value>) ->
                     .then_some(BuiltIn::Reg(trial))
                     .unwrap_or_default()
             },
+            BuiltIn::Reg(reg) => BuiltIn::Reg(*reg),
             _ => BuiltIn::None,
         },
         _ => BuiltIn::None,
     };
 
     Ok(Value::from(built_in))
+}
+
+pub fn find_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let [this, other] = parameters.as_slice() else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let s = &engine.stores;
+
+    let result = match (&this.built_in, &other.built_in) {
+        (BuiltIn::Vec(i, _rc), _) => {
+            let vec = s.get_vec(*i).unwrap();
+            vec.iter().position(|value| cmp(engine, value, other) == Ordering::Equal)
+        },
+        (BuiltIn::Str(a, _rc1), BuiltIn::Str(b, _rc2)) => {
+            let a = s.get_str(*a).unwrap();
+            let b = s.get_str(*b).unwrap();
+            a.find(&b)
+        },
+        _ => return Err(Panic::new("unsupported value", [])),
+    };
+
+    let built_in = match result {
+        Some(reg) => BuiltIn::Reg(reg),
+        None => BuiltIn::None,
+    };
+
+    Ok(Value::from(built_in))
+}
+
+pub fn copy_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let [this, start, stop] = parameters.as_slice() else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let BuiltIn::Str(this, _rc) = &this.built_in else {
+        return Err(Panic::new("unsupported parameters", []));
+    };
+
+    let string = engine.stores.get_str(*this).unwrap();
+
+    let Some(start) = start.built_in.as_usize() else {
+        return Err(Panic::new("unsupported start value", []));
+    };
+
+    let Some(stop) = stop.built_in.as_usize() else {
+        return Err(Panic::new("unsupported stop value", []));
+    };
+
+    let Some(excerpt) = string.get(start..stop) else {
+        return Ok(Value::from(BuiltIn::None));
+    };
+
+    Ok(engine.stores.new_string(excerpt.into()))
+}
+
+pub fn cut_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let [this, start, stop] = parameters.as_slice() else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let BuiltIn::Str(this, _rc) = &this.built_in else {
+        return Err(Panic::new("unsupported parameters", []));
+    };
+
+    let string = engine.stores.get_str_mut(*this).unwrap();
+
+    let Some(start) = start.built_in.as_usize() else {
+        return Err(Panic::new("unsupported start value", []));
+    };
+
+    let Some(stop) = stop.built_in.as_usize() else {
+        return Err(Panic::new("unsupported stop value", []));
+    };
+
+    if string.get(start..stop).is_some() {
+        string.drain(start..stop);
+    };
+
+    Ok(Value::default())
 }

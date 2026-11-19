@@ -108,8 +108,19 @@ impl Str {
     fn less;
 
     /* fn bytes(self) -> bytes; */
-    /* fn chars(self) -> Vec; */
+    fn find(self, other: Str) -> reg | void;
+    fn copy(self, start: reg, stop: reg) -> Str | void;
+    fn cut(self, start: reg, stop: reg);
     fn add(self, other: Str) -> Str;
+    fn len(self) -> reg;
+
+    fn split_once(self, other: Str) -> Str | void {
+        let offset = self.find(other)?;
+        let result = self.copy(0, offset);
+        offset = offset + other.len();
+        self.cut(0, offset);
+        result
+    }
 }
 
 impl Vec {
