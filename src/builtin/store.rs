@@ -36,23 +36,23 @@ pub struct ValueMap {
 }
 
 trait GetRefCount {
-    fn ref_count(&self) -> &Arc<()>;
+    fn ref_count(&self) -> &RefCount;
 }
 
 impl GetRefCount for RushStr {
-    fn ref_count(&self) -> &Arc<()> {
+    fn ref_count(&self) -> &RefCount {
         &self.ref_count
     }
 }
 
 impl GetRefCount for ValueVec {
-    fn ref_count(&self) -> &Arc<()> {
+    fn ref_count(&self) -> &RefCount {
         &self.ref_count
     }
 }
 
 impl GetRefCount for ValueMap {
-    fn ref_count(&self) -> &Arc<()> {
+    fn ref_count(&self) -> &RefCount {
         &self.ref_count
     }
 }
@@ -174,6 +174,29 @@ impl Stores {
 
         let i = self.map_store.place(map);
         Value::from(BuiltIn::Map(i, ref_count))
+    }
+
+    pub fn collect(&mut self, value: Value) {
+        use BuiltIn::*;
+
+        match value.built_in {
+            Str(RefIndex(index, _pd), rc) => {
+                if Arc::strong_count(&rc) == 2 {
+                    self.str_store.slots[index].take();
+                }
+            },
+            Vec(RefIndex(index, _pd), rc) => {
+                if Arc::strong_count(&rc) == 2 {
+                    self.vec_store.slots[index].take();
+                }
+            },
+            Map(RefIndex(index, _pd), rc) => {
+                if Arc::strong_count(&rc) == 2 {
+                    self.map_store.slots[index].take();
+                }
+            },
+            _other => (),
+        }
     }
 
     pub fn garbage_collect(&mut self) {

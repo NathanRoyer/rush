@@ -1,5 +1,6 @@
 use super::builtin::{BuiltIn, Stores, Entry};
 use super::tokenizer::CodeStr;
+use std::mem::replace;
 use litemap::LiteMap;
 use std::sync::Arc;
 
@@ -251,7 +252,10 @@ impl Engine {
             }
         };
 
-        self.locals.truncate(local_offset);
+        for dropped in self.locals.drain(local_offset..) {
+            self.stores.collect(dropped);
+        }
+
         ret
     }
 
@@ -266,7 +270,7 @@ impl Engine {
                 let mut ret = None;
 
                 for (type_list, expr) in arms {
-                    if type_list.contains(&subject.type_index) {
+                    if type_list.is_empty() || type_list.contains(&subject.type_index) {
                         ret = Some(self.eval(expr)?);
                         break;
                     }
@@ -437,7 +441,9 @@ impl Engine {
             Expression::Field(subject, name) => (subject, Value::from(BuiltIn::Name(*name))),
             Expression::Index(subject, index) => (subject, self.eval(index)?),
             Expression::Local(i) => {
-                self.locals[*i] = new_value;
+                let ptr = &mut self.locals[*i];
+                let old = replace(ptr, new_value);
+                self.stores.collect(old);
                 return Ok(());
             },
             _other => {
