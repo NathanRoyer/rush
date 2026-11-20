@@ -71,7 +71,7 @@ fn main() {
     let start = vs.split_once("greater");
     match start {
         Str => info("split_once: '{start}' => '{vs}'"),
-        any => warn("split_once: not found"),
+        void => warn("split_once: not found"),
     };
 
     /* PRIORITIES */
@@ -86,4 +86,12 @@ fn main() {
     info("floor: ", f.floor());
     info("ceil: ", f.ceil());
     info("round: ", f.round());
+
+    /* ASSIGN+OP */
+    f -= f;
+    test.a *= 10;
+    vec[0] += "-two";
+    info("zero: ", f);
+    info("1-2: ", vec[0]);
+    info("fifty: ", test.a);
 }

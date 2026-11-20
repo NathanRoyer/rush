@@ -259,7 +259,7 @@ fn locate(iter: any, value: any) -> reg | void {
             return i;
         };
 
-        i = i + 1;
+        i += 1;
     }
 }
 
@@ -432,7 +432,7 @@ impl TakeIter {
             return NONE;
         };
 
-        self.remaining = self.remaining - 1;
+        self.remaining -= 1;
         self.base.next()
     }
 }

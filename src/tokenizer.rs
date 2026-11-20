@@ -23,6 +23,7 @@ pub enum Token<'a> {
     IsEqual, Inferior, Superior, Different, LessEqual, GreaterEqual,
     If, For, Else, Loop, Match, While, Break, Return, Continue,
     Fn, In, Let, Use, Any, Impl, Type, Const, Trait, Struct,
+    AddAssign, SubAssign, MulAssign, DivAssign,
 
     Bracketed(Vec<TokenData<'a>>),
     Braced(Vec<TokenData<'a>>),
@@ -36,6 +37,10 @@ const SYMBOLS: &[(&str, Token)] = &[
     (".", Token::Dot),
     (",", Token::Comma),
     (";", Token::Semi),
+    ("+=", Token::AddAssign),
+    ("-=", Token::SubAssign),
+    ("*=", Token::MulAssign),
+    ("/=", Token::DivAssign),
     ("==", Token::IsEqual),
     ("!=", Token::Different),
     ("<=", Token::LessEqual),

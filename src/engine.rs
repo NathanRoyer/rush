@@ -1,11 +1,11 @@
 use super::builtin::{BuiltIn, Stores, Entry};
 use super::tokenizer::CodeStr;
 use alloc::string::String;
-use core::mem::replace;
 use alloc::boxed::Box;
 use litemap::LiteMap;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
+use core::mem::take;
 use alloc::vec;
 
 use super::{
@@ -21,7 +21,7 @@ pub type LocalIndex = usize;
 #[allow(dead_code)]
 #[derive(Clone, Debug, Default)]
 pub enum Expression {
-    Assignment(Option<Box<Expression>>, Box<Expression>),
+    Assignment(Box<Expression>, Box<Expression>, Option<NameIndex>),
     Method(Box<Expression>, NameIndex, Vec<Expression>),
     FnCall(Box<Expression>, Vec<Expression>),
     Match(Box<Expression>, Vec<MatchArm>),
@@ -51,6 +51,7 @@ pub enum StatementData {
     While(Expression, Block),
     Return(Option<Expression>),
     Break(Option<Expression>),
+    Final(Expression),
     Eval(Expression),
     Continue,
 }
@@ -241,17 +242,18 @@ impl Engine {
                         Err(ret) => break 'outer Err(ret),
                     }
                 },
-                StatementData::Eval(expr) => match self.eval(expr)? {
-                    value if value.type_index == super::VOID_TYPE => (),
-                    other => break Ok(other),
+                StatementData::Eval(expr) => {
+                    let dropped = self.eval(expr)?;
+                    self.stores.collect(dropped);
                 },
+                StatementData::Final(expr) => break self.eval(expr),
                 StatementData::Return(maybe_expr) => {
                     let value = match maybe_expr {
                         Some(expr) => self.eval(expr)?,
                         None => Value::default(),
                     };
 
-                    return Err(BlockExit::Return(value));
+                    break Err(BlockExit::Return(value));
                 },
                 StatementData::Break(maybe_expr) => {
                     let value = match maybe_expr {
@@ -259,7 +261,7 @@ impl Engine {
                         None => Value::default(),
                     };
 
-                    return Err(BlockExit::Break(value));
+                    break Err(BlockExit::Break(value));
                 },
                 StatementData::Continue => return Err(BlockExit::Continue),
             }
@@ -274,8 +276,8 @@ impl Engine {
 
     fn eval(&mut self, expr: &Expression) -> Result<Value, BlockExit> {
         let value = match expr {
-            Expression::Assignment(maybe_dst, src) => {
-                self.assign(maybe_dst, src)?;
+            Expression::Assignment(dst, src, operation) => {
+                self.assign(dst, src, *operation)?;
                 Value::from(BuiltIn::None)
             },
             Expression::Match(subject, arms) => {
@@ -443,22 +445,25 @@ impl Engine {
         Ok(value)
     }
 
-    fn assign(&mut self, maybe_dst: &Option<Box<Expression>>, src: &Expression) -> Result<(), BlockExit> {
-        let new_value = self.eval(src)?;
+    fn assign(&mut self, dst: &Expression, src: &Expression, operation: Option<NameIndex>) -> Result<(), BlockExit> {
+        let mut new_value = self.eval(src)?;
 
-        let Some(dst) = maybe_dst else {
+        if let Expression::Local(i) = dst {
+            let old_value = take(&mut self.locals[*i]);
+
+            if let Some(operation) = operation {
+                new_value = self.method(old_value, operation, vec![new_value])?;
+            } else {
+                self.stores.collect(old_value);
+            }
+
+            self.locals[*i] = new_value;
             return Ok(());
-        };
+        }
 
-        let (subject, index) = match &**dst {
+        let (subject, index) = match dst {
             Expression::Field(subject, name) => (subject, Value::from(BuiltIn::Name(*name))),
             Expression::Index(subject, index) => (subject, self.eval(index)?),
-            Expression::Local(i) => {
-                let ptr = &mut self.locals[*i];
-                let old = replace(ptr, new_value);
-                self.stores.collect(old);
-                return Ok(());
-            },
             _other => {
                 let msg = "cannot assign to this";
                 return Panic::new(msg, []).as_exit();
@@ -466,6 +471,13 @@ impl Engine {
         };
 
         let this = self.eval(subject)?;
+
+        if let Some(operation) = operation {
+            let parameters = vec![index.clone()];
+            let old_value = self.method(this.clone(), self.context.names.get, parameters)?;
+            new_value = self.method(old_value, operation, vec![new_value])?;
+        }
+
         let parameters = vec![index, new_value];
         let _ret = self.method(this, self.context.names.set, parameters)?;
 

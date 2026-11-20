@@ -687,15 +687,15 @@ impl Parser {
                 },
                 _other => {
                     iter = body.iter();
-                    let expr = match self.parse_expr(&mut iter)? {
-                        (expr, Some(Token::Semi)) => {
-                            Expression::Assignment(None, Box::new(expr))
-                        },
-                        (expr, None) => expr,
-                        (_, Some(_other)) => return self.error("expected ';'"),
+                    let (expr, last_token) = self.parse_expr(&mut iter)?;
+
+                    let constructor = match last_token {
+                        Some(Token::Semi) => StatementData::Eval,
+                        None => StatementData::Final,
+                        Some(_other) => return self.error("expected ';'"),
                     };
 
-                    StatementData::Eval(expr)
+                    constructor(expr)
                 },
             };
 
@@ -935,15 +935,11 @@ impl Parser {
                         expr = Expression::Field(subject, name);
                         continue;
                     },
-                    Some(Token::Equal) => {
-                        let (src, next) = self.parse_expr(iter)?;
-                        let dst = Some(Box::new(expr));
-                        let src = Box::new(src);
-                        let expr = Expression::Assignment(dst, src);
-                        let expr = wrap_negate(negate, expr);
-                        let expr = self.finalize_expr(parts, expr);
-                        return Ok((expr, next));
-                    },
+                    Some(Token::Equal) => return self.wrap_assign(iter, negate, parts, expr, None),
+                    Some(Token::AddAssign) => return self.wrap_assign(iter, negate, parts, expr, Some(MathOp::Add)),
+                    Some(Token::SubAssign) => return self.wrap_assign(iter, negate, parts, expr, Some(MathOp::Subtract)),
+                    Some(Token::MulAssign) => return self.wrap_assign(iter, negate, parts, expr, Some(MathOp::Multiply)),
+                    Some(Token::DivAssign) => return self.wrap_assign(iter, negate, parts, expr, Some(MathOp::Divide)),
                     Some(Token::Question) => {
                         let locals = self.locals.len();
                         expr = try_expression(locals, self.line, expr);
@@ -1117,6 +1113,30 @@ impl Parser {
         Ok(arms)
     }
 
+    fn wrap_assign<'a>(
+        &mut self,
+        iter: &mut Tokens<'a>,
+        negate: bool,
+        parts: Vec<ExprPart>,
+        subject: Expression,
+        operation: Option<MathOp>,
+    ) -> Res<(Expression, MaybeToken<'a>)> {
+        let operation = match operation {
+            Some(op) => Some(op.method_name(&self.context.names)),
+            None => None,
+        };
+
+        let (src, next) = self.parse_expr(iter)?;
+        let dst = Box::new(subject);
+        let src = Box::new(src);
+        let expr = Expression::Assignment(dst, src, operation);
+
+        match negate || !parts.is_empty() {
+            true => self.error("cannot perform math on an assignment"),
+            false => Ok((expr, next)),
+        }
+    }
+
     fn finalize_expr(&mut self, mut parts: Vec<ExprPart>, mut last_part: Expression) -> Expression {
         for priority in 0..PRIO_LIMIT {
             if parts.is_empty() {
@@ -1161,7 +1181,7 @@ fn try_expression(locals: usize, line: usize, inner: Expression) -> Expression {
     let arm_some = (vec![], load_ex.clone());
 
     let match_ex = Expression::Match(Box::new(load_ex), vec![arm_none, arm_some]);
-    let match_st = Statement { data: StatementData::Eval(match_ex), line };
+    let match_st = Statement { data: StatementData::Final(match_ex), line };
     Expression::Block(vec![store_st, match_st])
 }
 
