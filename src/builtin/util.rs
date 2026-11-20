@@ -294,6 +294,22 @@ pub fn set(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     }
 }
 
+pub fn push(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Ok([this, new_value]) = <[Value; 2]>::try_from(parameters) else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let BuiltIn::Vec(i, _rc) = &this.built_in else {
+        return Err(Panic::new("unsupported value", []));
+    };
+
+    let vec = engine.stores.get_vec_mut(*i).unwrap();
+    let prev_len = vec.len();
+    vec.push(new_value);
+
+    Ok(Value::from(BuiltIn::Reg(prev_len)))
+}
+
 pub fn len(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [this] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));

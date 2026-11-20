@@ -136,6 +136,7 @@ impl Vec {
     fn equal;
     fn less;
 
+    fn push(self, item: any) -> reg;
     fn add(self, other: Vec) -> Vec;
     fn len(self) -> reg;
     fn get(self, index: any_int) -> any;
@@ -198,9 +199,9 @@ impl name {
 
 /* iterators */
 
-fn range(a: int, b: int | void, c: int | void) -> NumIter {
-    let start = 0;
-    let step = 1;
+fn range(a: any_num, b: opt_num, c: opt_num) -> NumIter {
+    let start: reg = 0;
+    let step: reg = 1;
     let limit;
 
     if c == NONE {
@@ -297,10 +298,20 @@ fn skip(iter: any, num: any_int) -> any {
     iter
 }
 
+fn collect(iter: any) -> Vec {
+    let vec = [];
+
+    for item in iter {
+        vec.push(item);
+    }
+
+    vec
+}
+
 struct NumIter {
-    i: int,
-    step: int,
-    limit: int,
+    i: any_num,
+    step: any_num,
+    limit: any_num,
 }
 
 impl NumIter {
@@ -313,8 +324,9 @@ impl NumIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
-    fn next(self) -> int | void {
+    fn next(self) -> opt_num {
         let then = self.i;
 
         if then < self.limit {
@@ -346,6 +358,7 @@ impl EntryIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         let next = self.index + 1;
@@ -372,6 +385,7 @@ impl VecIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         let next = self.index + 1;
@@ -396,6 +410,7 @@ impl AvoidIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         let next = self.base.next();
@@ -423,6 +438,7 @@ impl MapperIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         let next = self.base.next()?;
@@ -445,6 +461,7 @@ impl TakeIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         if self.remaining == 0 {
@@ -472,6 +489,7 @@ impl UntilIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         if self.reached {
@@ -505,6 +523,7 @@ impl ChainedIter {
     fn locate;
     fn find;
     fn skip;
+    fn collect;
 
     fn next(self) -> any {
         if self.switched {
@@ -525,8 +544,8 @@ impl ChainedIter {
 /* misc types */
 
 type any_int = reg | int;
-type any_num = reg | int | f64;
-type opt_num = reg | int | f64 | void;
+type any_num = any_int | f64;
+type opt_num = any_num | void;
 
 /* logging functions */
 
@@ -549,38 +568,38 @@ struct socket {
 }
 
 impl byte_r {
-    fn available(self: byte_r) -> opt_len;
+    fn available(self) -> opt_len;
 
-    fn read_bytes(self: byte_r, len: opt_len) -> bytes;
-    fn read_until(self: byte_r, token: Str) -> Str;
-    fn read_str(self: byte_r, len: opt_len) -> Str;
+    fn read_bytes(self, len: opt_len) -> bytes;
+    fn read_until(self, token: Str) -> Str;
+    fn read_str(self, len: opt_len) -> Str;
 
-    fn read_u8(self: byte_r) -> reg;
-    fn read_u16(self: byte_r) -> reg;
-    fn read_u32(self: byte_r) -> reg;
-    fn read_u64(self: byte_r) -> any_int;
+    fn read_u8(self) -> reg;
+    fn read_u16(self) -> reg;
+    fn read_u32(self) -> reg;
+    fn read_u64(self) -> any_int;
 
-    fn read_i8(self: byte_r) -> int;
-    fn read_i16(self: byte_r) -> int;
-    fn read_i32(self: byte_r) -> int;
-    fn read_i64(self: byte_r) -> int;
+    fn read_i8(self) -> int;
+    fn read_i16(self) -> int;
+    fn read_i32(self) -> int;
+    fn read_i64(self) -> int;
 }
 
 impl byte_w {
-    fn write_bytes(self: byte_w, data: Vec | bytes);
-    fn write_str(self: byte_w, data: Str);
+    fn write_bytes(self, data: Vec | bytes);
+    fn write_str(self, data: Str);
 
-    fn write_u8(self: byte_w, data: reg);
-    fn write_u16(self: byte_w, data: reg);
-    fn write_u32(self: byte_w, data: reg);
-    fn write_u64(self: byte_w, data: reg);
+    fn write_u8(self, data: reg);
+    fn write_u16(self, data: reg);
+    fn write_u32(self, data: reg);
+    fn write_u64(self, data: reg);
 
-    fn write_i8(self: byte_w, data: int);
-    fn write_i16(self: byte_w, data: int);
-    fn write_i32(self: byte_w, data: int);
-    fn write_i64(self: byte_w, data: int);
+    fn write_i8(self, data: int);
+    fn write_i16(self, data: int);
+    fn write_i32(self, data: int);
+    fn write_i64(self, data: int);
 
-    fn flush(self: byte_w);
+    fn flush(self);
 }
 
 fn open_r(path: Str) -> byte_r;

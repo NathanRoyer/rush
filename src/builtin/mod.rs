@@ -7,7 +7,8 @@ use alloc::sync::Arc;
 pub use store::{Stores, Entry, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::dump;
 
-use util::{println, dump_entry, get, set, ordering, different, len, has, nth, find_str, copy_str, cut_str};
+use util::{println, dump_entry, get, set, ordering, different};
+use util::{push, len, has, nth, find_str, copy_str, cut_str};
 use math::{add, subtract, multiply, divide, clamp, abs};
 
 use math::{OP_ROUND, OP_FLOOR, OP_FRACT, OP_CEIL, f64_op};
@@ -94,6 +95,7 @@ pub fn init(ctx: &mut Context) {
     ctx.built_in_funcs.insert("dump", dump_entry);
     ctx.built_in_funcs.insert("divide", divide);
     ctx.built_in_funcs.insert("clamp", clamp);
+    ctx.built_in_funcs.insert("push", push);
     ctx.built_in_funcs.insert("add", add);
     ctx.built_in_funcs.insert("get", get);
     ctx.built_in_funcs.insert("set", set);
