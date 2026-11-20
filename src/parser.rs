@@ -685,6 +685,10 @@ impl Parser {
                     Some(Token::Semi) => StatementData::Continue,
                     _other => return self.error("expected ';'"),
                 },
+                Token::Semi => {
+                    skip(&mut body, iter);
+                    continue;
+                },
                 _other => {
                     iter = body.iter();
                     let (expr, last_token) = self.parse_expr(&mut iter)?;

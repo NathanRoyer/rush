@@ -58,6 +58,10 @@ fn main() {
             .read_line(&mut input)
             .expect("failed to read line");
 
+        if &input[prev_len..] == "exit\n" {
+            break;
+        }
+
         let script = format!("fn main(){{ info({{ {input} }}?); }}");
 
         if run(&script) {
