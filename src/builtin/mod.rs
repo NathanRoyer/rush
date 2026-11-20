@@ -1,8 +1,8 @@
 use super::{NameIndex, TypeIndex, FuncIndex, Context, Value, FuncRes, Panic, Item};
 use super::engine::{Engine, Expression};
-use std::cmp::Ordering;
-use std::fmt::Write;
-use std::sync::Arc;
+use core::cmp::Ordering;
+use core::fmt::Write;
+use alloc::sync::Arc;
 
 pub use store::{Stores, Entry, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::dump;
@@ -79,13 +79,18 @@ pub enum BuiltInType {
 }
 
 pub fn init(ctx: &mut Context) {
+    ctx.built_in_funcs.insert("error", println::<0>);
+    ctx.built_in_funcs.insert("warn", println::<1>);
+    ctx.built_in_funcs.insert("info", println::<2>);
+    ctx.built_in_funcs.insert("debug", println::<3>);
+    ctx.built_in_funcs.insert("trace", println::<4>);
+
     ctx.built_in_funcs.insert("greater", ordering::<1>);
     ctx.built_in_funcs.insert("equal", ordering::<0>);
     ctx.built_in_funcs.insert("less", ordering::<-1>);
     ctx.built_in_funcs.insert("different", different);
     ctx.built_in_funcs.insert("subtract", subtract);
     ctx.built_in_funcs.insert("multiply", multiply);
-    ctx.built_in_funcs.insert("println", println);
     ctx.built_in_funcs.insert("dump", dump_entry);
     ctx.built_in_funcs.insert("divide", divide);
     ctx.built_in_funcs.insert("clamp", clamp);

@@ -1,6 +1,8 @@
-use std::ops::Deref;
-use std::sync::Arc;
-use std::mem::take;
+use alloc::string::String;
+use core::ops::Deref;
+use alloc::sync::Arc;
+use core::mem::take;
+use alloc::vec::Vec;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DynPart<L> {

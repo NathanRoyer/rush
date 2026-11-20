@@ -1,4 +1,4 @@
-use std::ops::Index;
+use core::ops::Index;
 use super::*;
 
 pub struct Names {

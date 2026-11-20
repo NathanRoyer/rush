@@ -1,8 +1,12 @@
 use super::builtin::{BuiltIn, Stores, Entry};
 use super::tokenizer::CodeStr;
-use std::mem::replace;
+use alloc::string::String;
+use core::mem::replace;
+use alloc::boxed::Box;
 use litemap::LiteMap;
-use std::sync::Arc;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use alloc::vec;
 
 use super::{
     TypeIndex, FuncIndex, NameIndex, ConstIndex, TypeList, Context,
@@ -107,7 +111,7 @@ impl Engine {
         if false {
             let path = &func.canonical_path;
             let path = self.context.stringify_path(path);
-            println!("<calling {path}>");
+            log::debug!("<calling {path}>");
             dbg_path = Some(path);
         }
 
@@ -163,7 +167,7 @@ impl Engine {
             let ret = ret.as_ref().ok().unwrap();
             let mut ret_str = String::new();
             super::builtin::dump(&mut ret_str, self, &ret);
-            println!("<ret of {name} = {ret_str}>");
+            log::info!("<ret of {name} = {ret_str}>");
         }
 
         ret

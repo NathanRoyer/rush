@@ -1,3 +1,5 @@
+use alloc::string::ToString;
+use alloc::vec::Vec;
 use super::*;
 
 pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
@@ -144,11 +146,11 @@ pub fn f64_op<const OP: usize>(_engine: &mut Engine, parameters: Vec<Value>) -> 
     };
 
     let float = match () {
-        () if OP == OP_ROUND => this.round(),
-        () if OP == OP_FLOOR => this.floor(),
-        () if OP == OP_CEIL => this.ceil(),
+        () if OP == OP_ROUND => float::f64_round(*this),
+        () if OP == OP_FLOOR => float::f64_floor(*this),
+        () if OP == OP_CEIL => float::f64_ceil(*this),
         () if OP == OP_FRACT => {
-            let built_in = BuiltIn::Float(this.fract());
+            let built_in = BuiltIn::Float(float::f64_fract(*this));
             return Ok(Value::from(built_in));
         },
         _ => unreachable!(),
@@ -166,4 +168,79 @@ pub fn f64_op<const OP: usize>(_engine: &mut Engine, parameters: Vec<Value>) -> 
     };
 
     Ok(Value::from(result))
+}
+
+mod float {
+    const SIG_BITS: u64 = 52;
+    const SIG_MASK: u64 = (1 << SIG_BITS) - 1;
+    const EXP_BITS: u64 = 64 - SIG_BITS - 1;
+    const EXP_SAT: u32 = (1 << EXP_BITS) - 1;
+    const EXP_BIAS: u32 = EXP_SAT >> 1;
+    const SIGN_MASK: u64 = 1 << (64 - 1);
+
+    // adapted from libm
+    fn f64_trunc(n: f64) -> f64 {
+        let bits = n.to_bits();
+
+        let raw_exponent = (n.to_bits() >> SIG_BITS) as u32 & EXP_SAT;
+        let exp_unbiased = (raw_exponent as i32) - (EXP_BIAS as i32);
+
+        // The represented value has no fractional part, so no truncation is needed
+        if exp_unbiased >= (SIG_BITS as i32) {
+            return n;
+        }
+
+        let mask = match exp_unbiased < 0 {
+            // If the exponent is negative, the result will be zero so we mask out everything except the sign.
+            true => SIGN_MASK,
+            // Otherwise, we mask out the last `e` bits of the significand.
+            false => !(SIG_MASK >> (exp_unbiased.unsigned_abs() as u64)),
+        };
+
+        // If the to-be-masked-out portion is already zero, we have an exact result
+        if (bits & !mask) == 0u64 {
+            return n;
+        }
+
+        // Otherwise the result is inexact and we will truncate.
+        f64::from_bits(bits & mask)
+    }
+
+    fn f64_zero_nan(n: f64) -> bool {
+        n == 0.0 || n.is_nan()
+    }
+
+    pub fn f64_fract(n: f64) -> f64 {
+        n - f64_trunc(n)
+    }
+
+    pub fn f64_floor(n: f64) -> f64 {
+        match f64_fract(n) {
+            f if f64_zero_nan(f) => n,
+            f if n < 0.0 => n - f - 1.0,
+            f => n - f,
+        }
+    }
+
+    pub fn f64_ceil(n: f64) -> f64 {
+        match f64_fract(n) {
+            f if f64_zero_nan(f) => n,
+            f if n > 0.0 => n - f + 1.0,
+            f => n - f,
+        }
+    }
+
+    pub fn f64_round(n: f64) -> f64 {
+        match f64_fract(n) {
+            f if f64_zero_nan(f) => n,
+            f if n > 0.0 => match f < 0.5 {
+                true => n - f,
+                false => n - f + 1.0,
+            },
+            f => match -f < 0.5 {
+                true => n - f,
+                false => n - f - 1.0,
+            },
+        }
+    }
 }

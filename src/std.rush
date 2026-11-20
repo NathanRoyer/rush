@@ -207,7 +207,7 @@ fn range(start: int, limit: int) -> NumIter {
 
 fn avoid(iter: any, avoided: any) -> AvoidIter {
     if avoided == NONE {
-        println("avoided cannot be void");
+        error("avoided cannot be void");
         return;
     };
 
@@ -330,12 +330,7 @@ impl EntryIter {
 
     fn next(self) -> any {
         let next = self.index + 1;
-        let key = self.map.nth_key(self.index);
-
-        if key == NONE {
-            return NONE;
-        };
-
+        let key = self.map.nth_key(self.index)?;
         let value = self.map.nth_value(self.index);
         self.index = next;
 
@@ -361,12 +356,8 @@ impl VecIter {
 
     fn next(self) -> any {
         let next = self.index + 1;
-        let value = self.vec.get(self.index);
-
-        if value != NONE {
-            self.index = next;
-        };
-
+        let value = self.vec.get(self.index)?;
+        self.index = next;
         value
     }
 }
@@ -415,13 +406,8 @@ impl MapperIter {
     fn skip;
 
     fn next(self) -> any {
-        let next = self.base.next();
-
-        if next != NONE {
-            next = self.mapper.map(next);
-        };
-
-        next
+        let next = self.base.next()?;
+        self.mapper.map(next)
     }
 }
 
@@ -519,11 +505,17 @@ impl ChainedIter {
 
 /* misc types */
 
-fn println();
-
 type any_int = reg | int;
 type any_num = reg | int | f64;
 type opt_num = reg | int | f64 | void;
+
+/* logging functions */
+
+fn error();
+fn warn();
+fn info();
+fn debug();
+fn trace();
 
 /* todo
 

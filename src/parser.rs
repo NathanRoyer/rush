@@ -9,9 +9,13 @@ use super::{
     Context, TypeIndex, FuncData, TypeList, Item, Type,
 };
 
-use std::mem::replace;
+use alloc::string::{String, ToString};
+use core::mem::replace;
+use alloc::boxed::Box;
 use litemap::LiteMap;
-use std::sync::Arc;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use alloc::vec;
 
 const PRIO_LIMIT: u8 = 3;
 const ANY_TYPE: TypeIndex = TypeIndex::MAX;
@@ -35,7 +39,7 @@ struct ExprPart {
     math_op: MathOp,
 }
 
-type Tokens<'a> = std::slice::Iter<'a, TokenData<'a>>;
+type Tokens<'a> = core::slice::Iter<'a, TokenData<'a>>;
 type MaybeToken<'a> = Option<&'a Token<'a>>;
 type ParamDef = (NameIndex, TypeList);
 

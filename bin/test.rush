@@ -37,45 +37,45 @@ fn main() {
     let expected = sum == -10;
 
     /* FORMAT STRING */
-    println("sum = {sum}; expected = {expected}");
+    info("sum = {sum}; expected = {expected}");
 
     /* METHOD CALL */
     let vs = test.classify();
-    println("order: {vs}");
+    info("order: {vs}");
 
     /* WHILE */
     let i: reg = 0;
     while i < 5 {
-        println("while: {i}");
+        info("while: {i}");
         i = i + 1;
     }
 
     /* FOR + NUM RANGE */
     for i in range(0, 5).avoid(2) {
-        println("for: {i}");
+        info("for: {i}");
     }
 
     /* FOR + MAP ENTRIES */
     for struct_member in test.iter() {
-        println("in map: {struct_member}");
+        info("in map: {struct_member}");
     }
 
     /* FOR + VEC ENTRIES */
     let vec = ["one", "two", "three"];
 
     for key in vec.iter() {
-        println("in vec: {key}");
+        info("in vec: {key}");
     }
 
     /* STRING METHODS */
     let start = vs.split_once("greater");
     match start {
-        Str => println("split_once: '{start}' => '{vs}'"),
-        any => println("split_once: not found"),
+        Str => info("split_once: '{start}' => '{vs}'"),
+        any => warn("split_once: not found"),
     };
 
     /* PRIORITIES */
     let result = 5 + 0 * 3;
     let expected = result == 5;
-    println("priorities: {result}; expected = {expected}");
+    info("priorities: {result}; expected = {expected}");
 }

@@ -1,6 +1,13 @@
+#![no_std]
+
+extern crate alloc;
+
+use alloc::string::{String, ToString};
 use litemap::LiteMap;
-use std::fmt::Write;
-use std::sync::Arc;
+use core::fmt::Write;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use alloc::vec;
 
 mod tokenizer;
 mod builtin;
@@ -248,7 +255,7 @@ impl Context {
 
     pub fn run(mut self) -> Result<(), String> {
         self.tag_trait_fellows();
-        let this = std::sync::Arc::new(self);
+        let this = alloc::sync::Arc::new(self);
         let backup = this.clone();
         let funcs = &backup.functions;
         let mut engine = Engine::new(this);

@@ -15,4 +15,5 @@ path = "bin/rush.rs"
 
 [dependencies]
 litemap = "0.8"
+log = "0.4"
 # async-fifo = "0.6"

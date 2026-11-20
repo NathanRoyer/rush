@@ -1,5 +1,7 @@
-use std::marker::PhantomData;
-use std::fmt;
+use core::marker::PhantomData;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::fmt;
 use super::*;
 
 pub type RefCount = Arc<()>;

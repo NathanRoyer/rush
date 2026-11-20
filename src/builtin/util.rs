@@ -1,17 +1,30 @@
-use std::mem::replace;
+use alloc::string::String;
+use core::mem::replace;
+use alloc::vec::Vec;
 use super::*;
 
-pub fn println(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    for value in parameters {
-        let BuiltIn::Str(i, _rc) = value.built_in else {
-            return Err(Panic::new("not a string", []));
-        };
+pub fn println<const MODE: usize>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let callback = match MODE {
+        0 => |s: &str| log::error!("{s}"),
+        1 => |s: &str| log::warn!("{s}"),
+        2 => |s: &str| log::info!("{s}"),
+        3 => |s: &str| log::debug!("{s}"),
+        _ => |s: &str| log::trace!("{s}"),
+    };
 
-        let string = engine.stores.get_str(i).unwrap();
-        print!("{string}");
+    if let [Value { built_in: BuiltIn::Str(i, _rc), .. }] = parameters.as_slice() {
+        callback(&engine.stores.get_str(*i).unwrap());
+        return Ok(Value::default());
     }
 
-    println!("");
+    let mut tmp = String::new();
+
+    for value in parameters {
+        dump(&mut tmp, engine, &value);
+    }
+
+    callback(&tmp);
+
     Ok(Value::default())
 }
 
@@ -190,7 +203,7 @@ pub fn cmp(engine: &Engine, a: &Value, b: &Value) -> Ordering {
     }
 
     let (BuiltIn::Map(a, _rc1), BuiltIn::Map(b, _rc2)) = (a, b) else {
-        println!("[rush] internal cmp error: {:?} & {:?}", a, b);
+        log::warn!("[rush] internal cmp error: {:?} & {:?}", a, b);
         return Ordering::Equal;
     };
 
