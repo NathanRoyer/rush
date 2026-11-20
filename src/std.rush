@@ -198,10 +198,28 @@ impl name {
 
 /* iterators */
 
-fn range(start: int, limit: int) -> NumIter {
+fn range(a: int, b: int | void, c: int | void) -> NumIter {
+    let start = 0;
+    let step = 1;
+    let limit;
+
+    if c == NONE {
+        if b == NONE {
+            limit = a;
+        } else {
+            limit = b;
+            start = a;
+        };
+    } else {
+        start = a;
+        limit = b;
+        step = c;
+    };
+
     NumIter {
+        step,
         i: start,
-        limit: limit,
+        limit,
     }
 }
 
@@ -281,6 +299,7 @@ fn skip(iter: any, num: any_int) -> any {
 
 struct NumIter {
     i: int,
+    step: int,
     limit: int,
 }
 
@@ -299,7 +318,7 @@ impl NumIter {
         let then = self.i;
 
         if then < self.limit {
-            self.i = then + 1;
+            self.i = then + self.step;
             then
         } else {
             NONE
