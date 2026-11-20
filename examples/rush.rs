@@ -1,21 +1,69 @@
+use std::fs::read_to_string;
+use std::io::Write;
 use rush::Context;
 
-fn log(func: &str, line: usize, level: u8, msg: &str) {
-    let levels = ["error", " warn", " info", "debug", "trace"];
-    let level_str = levels[level as usize];
-    println!("[{func}:{line} {level_str}] {msg}");
+fn log(_func: &str, _line: usize, _level: u8, msg: &str) {
+    println!("{msg}");
 }
 
-fn main() {
+fn run(src: &str) -> bool {
     let mut context = Context::new();
-    let src = include_str!("test.rush");
     if let Err(error) = context.define("test", src) {
         println!("syntax error: {} (line {})", error.message, error.line);
-        return;
+        return true;
     }
 
     if let Err(panic) = context.run(log) {
         println!("--------------------------------");
         println!("{panic}");
+        true
+    } else {
+        false
+    }
+}
+
+fn main() {
+    let mut argv = std::env::args();
+    let mut scripts = Vec::new();
+    let _rush = argv.next();
+
+    while let Some(path) = argv.next() {
+        match read_to_string(&path) {
+            Ok(script) => scripts.push(script),
+            Err(error) => {
+                println!("failed to read {path}: {error}");
+                return;
+            },
+        };
+    }
+
+    for script in &scripts {
+        run(&script);
+    }
+
+    if !scripts.is_empty() {
+        return;
+    }
+
+    let mut input = String::new();
+    let mut stdout = std::io::stdout();
+    let stdin = std::io::stdin();
+
+    loop {
+        stdout.write_all(b"> ").expect("failed to write prompt");
+        stdout.flush().expect("failed to write prompt");
+        let prev_len = input.len();
+
+        stdin
+            .read_line(&mut input)
+            .expect("failed to read line");
+
+        let script = format!("fn main(){{ info({{ {input} }}?); }}");
+
+        if run(&script) {
+            input.truncate(prev_len);
+        } else if !input.trim_end().ends_with(";") {
+            input.push(';');
+        }
     }
 }

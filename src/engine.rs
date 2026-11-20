@@ -105,17 +105,16 @@ impl Engine {
 
     pub fn log(&self, level: u8, message: &str) {
         let mut iter = self.call_stack.iter().rev();
-        let ctx = self.context.clone();
         let mut name_index = None;
         let _print = iter.next();
 
         if let Some(i) = iter.next() {
-            let func = &ctx.functions[*i];
+            let func = &self.context.functions[*i];
             name_index = func.canonical_path.last().copied();
         }
 
         if let Some(index) = name_index {
-            let fname = &ctx.names[index];
+            let fname = &self.context.names[index];
             (self.logger)(fname, self.line, level, message);
         } else {
             (self.logger)("???", self.line, level, message);

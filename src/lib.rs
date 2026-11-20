@@ -3,6 +3,7 @@
 extern crate alloc;
 
 use alloc::string::{String, ToString};
+use core::mem::replace;
 use litemap::LiteMap;
 use core::fmt::Write;
 use alloc::sync::Arc;
@@ -230,9 +231,10 @@ impl Context {
                     .iter()
                     .all(|name| handle.methods.contains_key(name));
 
-                if is_fellow {
-                    handle.traits.insert(trait_index, ());
-                }
+                match is_fellow {
+                    true => handle.traits.insert(trait_index, ()),
+                    false => handle.traits.remove(&trait_index),
+                };
             }
 
             spec.clear();
@@ -255,13 +257,11 @@ impl Context {
         parser::define(self, mod_name, &tokens)
     }
 
-    pub fn run(mut self, logger: Logger) -> Result<(), String> {
+    pub fn run(&mut self, logger: Logger) -> Result<(), String> {
         self.tag_trait_fellows();
-        let this = alloc::sync::Arc::new(self);
-        let backup = this.clone();
-        let funcs = &backup.functions;
-        let mut engine = Engine::new(this, logger);
-        let main_name = backup.names.main;
+
+        let funcs = &self.functions;
+        let main_name = self.names.main;
 
         let mut main_i = None;
 
@@ -277,9 +277,15 @@ impl Context {
             return Err("no 'main' function definition".to_string());
         };
 
+        let this = Arc::new(replace(self, Self::empty()));
+        let mut engine = Engine::new(this.clone(), logger);
+
         if let Err(panic) = engine.call(i, vec![]) {
             return Err(panic.dump(&engine));
         }
+
+        core::mem::drop(engine);
+        *self = Arc::into_inner(this).unwrap();
 
         Ok(())
     }
