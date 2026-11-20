@@ -1,19 +1,12 @@
 use alloc::string::String;
 use core::mem::replace;
 use alloc::vec::Vec;
+use alloc::format;
 use super::*;
 
-pub fn println<const MODE: usize>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let callback = match MODE {
-        0 => |s: &str| log::error!("{s}"),
-        1 => |s: &str| log::warn!("{s}"),
-        2 => |s: &str| log::info!("{s}"),
-        3 => |s: &str| log::debug!("{s}"),
-        _ => |s: &str| log::trace!("{s}"),
-    };
-
+pub fn println<const MODE: u8>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     if let [Value { built_in: BuiltIn::Str(i, _rc), .. }] = parameters.as_slice() {
-        callback(&engine.stores.get_str(*i).unwrap());
+        engine.log(MODE, &engine.stores.get_str(*i).unwrap());
         return Ok(Value::default());
     }
 
@@ -23,7 +16,7 @@ pub fn println<const MODE: usize>(engine: &mut Engine, parameters: Vec<Value>) -
         dump(&mut tmp, engine, &value);
     }
 
-    callback(&tmp);
+    engine.log(MODE, &tmp);
 
     Ok(Value::default())
 }
@@ -203,7 +196,7 @@ pub fn cmp(engine: &Engine, a: &Value, b: &Value) -> Ordering {
     }
 
     let (BuiltIn::Map(a, _rc1), BuiltIn::Map(b, _rc2)) = (a, b) else {
-        log::warn!("[rush] internal cmp error: {:?} & {:?}", a, b);
+        engine.log(1, &format!("internal cmp error: {:?} & {:?}", a, b));
         return Ordering::Equal;
     };
 

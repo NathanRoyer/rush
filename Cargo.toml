@@ -9,11 +9,6 @@ categories = [ "no-std" ]
 keywords = [ "no_std" ]
 repository = "https://github.com/NathanRoyer/rush"
 
-[[bin]]
-name = "rush"
-path = "bin/rush.rs"
-
 [dependencies]
 litemap = "0.8"
-log = "0.4"
 # async-fifo = "0.6"

@@ -24,6 +24,8 @@ pub use engine::Engine;
 
 const VOID_TYPE: TypeIndex = builtin::BuiltInType::Void as TypeIndex;
 
+pub type Logger = fn(func: &str, line: usize, level: u8, message: &str);
+
 /// Rust functions exposed to rush code
 pub type BuiltInFunc = fn(&mut Engine, Vec<Value>) -> FuncRes;
 type FuncRes = Result<Value, Panic>;
@@ -253,12 +255,12 @@ impl Context {
         parser::define(self, mod_name, &tokens)
     }
 
-    pub fn run(mut self) -> Result<(), String> {
+    pub fn run(mut self, logger: Logger) -> Result<(), String> {
         self.tag_trait_fellows();
         let this = alloc::sync::Arc::new(self);
         let backup = this.clone();
         let funcs = &backup.functions;
-        let mut engine = Engine::new(this);
+        let mut engine = Engine::new(this, logger);
         let main_name = backup.names.main;
 
         let mut main_i = None;

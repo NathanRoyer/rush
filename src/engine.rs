@@ -10,7 +10,7 @@ use alloc::vec;
 
 use super::{
     TypeIndex, FuncIndex, NameIndex, ConstIndex, TypeList, Context,
-    FuncData, Value, FuncRes, Panic, TypeData,
+    FuncData, Value, FuncRes, Panic, TypeData, Logger,
 };
 
 pub type Fields = LiteMap<NameIndex, Expression>;
@@ -63,9 +63,11 @@ pub struct Statement {
 
 /// Executor for functions from a [`Context`]
 pub struct Engine {
+    pub call_stack: Vec<FuncIndex>,
     pub context: Arc<Context>,
     pub stores: Stores,
     locals: Vec<Value>,
+    logger: Logger,
     line: usize,
 }
 
@@ -89,12 +91,33 @@ impl From<Panic> for BlockExit {
 }
 
 impl Engine {
-    pub fn new(context: Arc<Context>) -> Self {
+    pub fn new(context: Arc<Context>, logger: Logger) -> Self {
         Self {
-            context,
-            locals: vec![],
             stores: Stores::default(),
+            call_stack: Vec::new(),
+            locals: Vec::new(),
+            context,
+            logger,
             line: 0,
+        }
+    }
+
+    pub fn log(&self, level: u8, message: &str) {
+        let mut iter = self.call_stack.iter().rev();
+        let ctx = self.context.clone();
+        let mut name_index = None;
+        let _print = iter.next();
+
+        if let Some(i) = iter.next() {
+            let func = &ctx.functions[*i];
+            name_index = func.canonical_path.last().copied();
+        }
+
+        if let Some(index) = name_index {
+            let fname = &ctx.names[index];
+            (self.logger)(fname, self.line, level, message);
+        } else {
+            (self.logger)("???", self.line, level, message);
         }
     }
 
@@ -102,17 +125,10 @@ impl Engine {
         let ctx = self.context.clone();
         let mut func = &ctx.functions[i];
         let line_bck = self.line;
-        let mut dbg_path = None;
+        self.call_stack.push(i);
 
         while let FuncData::Redirect(i) = &func.data {
             func = &ctx.functions[*i];
-        }
-
-        if false {
-            let path = &func.canonical_path;
-            let path = self.context.stringify_path(path);
-            log::debug!("<calling {path}>");
-            dbg_path = Some(path);
         }
 
         let ret = match &func.data {
@@ -162,14 +178,7 @@ impl Engine {
         }
 
         self.line = line_bck;
-
-        if let Some(name) = dbg_path {
-            let ret = ret.as_ref().ok().unwrap();
-            let mut ret_str = String::new();
-            super::builtin::dump(&mut ret_str, self, &ret);
-            log::info!("<ret of {name} = {ret_str}>");
-        }
-
+        self.call_stack.pop();
         ret
     }
 
