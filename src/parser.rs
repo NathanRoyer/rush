@@ -15,6 +15,7 @@ use alloc::boxed::Box;
 use litemap::LiteMap;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
+use alloc::format;
 use alloc::vec;
 
 const PRIO_LIMIT: u8 = 3;
@@ -910,10 +911,27 @@ impl Parser {
                         continue;
                     },
                     Some(Token::Dot) => {
-                        // todo: float
+                        let next = iter.next().map(tok);
+
+                        let Some(Token::Alphanumeric(name)) = next else {
+                            return self.error("expected name or digits");
+                        };
+
+                        if let Expression::Integer(int) = expr {
+                            let Ok(maybe_int) = parse_i128(name) else {
+                                return self.error("invalid number");
+                            };
+
+                            if let Some(frac) = maybe_int {
+                                let dec = format!("{int}.{frac}");
+                                let float = dec.parse().unwrap();
+                                expr = Expression::Float(float);
+                                continue;
+                            }
+                        }
 
                         let subject = Box::new(expr);
-                        let name = self.parse_name(iter)?;
+                        let name = self.get_name(name)?;
                         expr = Expression::Field(subject, name);
                         continue;
                     },
