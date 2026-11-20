@@ -132,9 +132,9 @@ pub fn abs(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
 }
 
 pub const OP_ROUND: usize = 0;
-pub const OP_FLOOR: usize = 0;
-pub const OP_CEIL: usize = 0;
-pub const OP_FRACT: usize = 0;
+pub const OP_FLOOR: usize = 1;
+pub const OP_CEIL: usize = 2;
+pub const OP_FRACT: usize = 3;
 
 pub fn f64_op<const OP: usize>(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [this] = parameters.as_slice() else {
@@ -242,5 +242,13 @@ mod float {
                 false => n - f - 1.0,
             },
         }
+    }
+
+    #[test]
+    fn sanity_check_f64() {
+        assert_eq!(f64_trunc(1.1f64), 1.0);
+        assert_eq!(f64_trunc(2.9f64), 2.0);
+        assert_eq!(f64_fract(1.25f64), 0.25);
+        assert_eq!(f64_fract(2.75f64), 0.75);
     }
 }

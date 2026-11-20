@@ -80,9 +80,11 @@ fn main() {
     info("priorities: {result}; expected = {expected}");
 
     /* FLOAT */
-    let f: f64 = 1 / 2;
-    info("round: ", f.round());
+    let f: f64 = 10;
+    f = f / 8;
+    info("base: ", f);
+    info("fract: ", f.fract());
     info("floor: ", f.floor());
     info("ceil: ", f.ceil());
-    info("fract: ", f.fract());
+    info("round: ", f.round());
 }
