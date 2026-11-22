@@ -214,7 +214,7 @@ impl Parser {
         }
 
         let Some(Token::Braced(tokens)) = iter.next().map(tok) else {
-            return self.error("expected '{{'");
+            return self.error("expected '{'");
         };
 
         let mut iter = tokens.iter();
@@ -372,7 +372,7 @@ impl Parser {
         let type_index = self.parse_type_ref(iter, false)?;
 
         let Some(Token::Braced(tokens)) = iter.next().map(tok) else {
-            return self.error("expected '{{'");
+            return self.error("expected '{'");
         };
 
         let mut iter = tokens.iter();
@@ -396,7 +396,7 @@ impl Parser {
         let index = self.index_of(name);
 
         let Some(Token::Braced(tokens)) = iter.next().map(tok) else {
-            return self.error("expected '{{'");
+            return self.error("expected '{'");
         };
 
         let mut iter = tokens.iter();
@@ -429,7 +429,7 @@ impl Parser {
         let index = self.index_of(name);
 
         let Some(Token::Braced(tokens)) = iter.next().map(tok) else {
-            return self.error("expected '{{'");
+            return self.error("expected '{'");
         };
 
         let mut iter = tokens.iter();
@@ -730,12 +730,11 @@ impl Parser {
                         };
 
                         fallback = Some(self.parse_block(&block_tokens)?);
+                        advance_consumed(&mut body, iter);
+                        iter = body.iter();
                         break;
                     }
 
-
-                    advance_consumed(&mut body, iter);
-                    iter = body.iter();
                     expr_stmt(body, Expression::If(checks, fallback))
                 },
                 // Matchs can also be statements or expressions
@@ -747,10 +746,10 @@ impl Parser {
                         return self.error("expected '{'");
                     };
 
-                    let arm_vec = self.parse_arms(&mut arms.iter())?;
-
                     advance_consumed(&mut body, iter);
                     iter = body.iter();
+
+                    let arm_vec = self.parse_arms(&mut arms.iter())?;
                     expr_stmt(body, Expression::Match(subject, arm_vec))
                 },
                 // Loops can also be statements or expressions
@@ -759,10 +758,10 @@ impl Parser {
                         return self.error("expected '{'");
                     };
 
-                    let block = self.parse_block(block_stmts)?;
-
                     advance_consumed(&mut body, iter);
                     iter = body.iter();
+
+                    let block = self.parse_block(block_stmts)?;
                     expr_stmt(body, Expression::Loop(block))
                 },
                 Token::Semi => {
@@ -832,7 +831,7 @@ impl Parser {
         };
 
         let (expr, Some(Token::Braced(body))) = self.parse_expr(iter)? else {
-            return self.error("expected '{{'");
+            return self.error("expected '{'");
         };
 
         self.locals.push(name.to_string());
@@ -844,7 +843,7 @@ impl Parser {
 
     fn parse_while(&mut self, iter: &mut Tokens) -> Res<StatementData> {
         let (expr, Some(Token::Braced(body))) = self.parse_expr(iter)? else {
-            return self.error("expected '{{'");
+            return self.error("expected '{'");
         };
 
         let body = self.parse_block(body)?;
@@ -917,7 +916,7 @@ impl Parser {
                         };
 
                         let TypeData::Struct(_) = self.context.types[index].data else {
-                            return self.error("unexpected '{{'");
+                            return self.error("unexpected '{'");
                         };
 
                         while iter.len() != 0 {
@@ -975,13 +974,13 @@ impl Parser {
                                 let (condition, next) = self.parse_expr(iter)?;
 
                                 let Some(Token::Braced(tokens)) = next else {
-                                    return self.error("expected '{{' after condition");
+                                    return self.error("expected '{' after condition");
                                 };
 
                                 let block = self.parse_block(tokens)?;
                                 checks.push((condition, block));
                             },
-                            _other => return self.error("expected '{{' or 'if'"),
+                            _other => return self.error("expected '{' or 'if'"),
                         }
 
                         continue;
@@ -1135,7 +1134,7 @@ impl Parser {
             },
             Token::Match => {
                 let (subject, Some(Token::Braced(arms))) = self.parse_expr(iter)? else {
-                    return self.error("expected '{{'");
+                    return self.error("expected '{'");
                 };
 
                 let mut iter = arms.iter();
@@ -1146,14 +1145,14 @@ impl Parser {
             },
             Token::Loop => {
                 let Some(Token::Braced(body)) = iter.next().map(tok) else {
-                    return self.error("expected '{{'");
+                    return self.error("expected '{'");
                 };
 
                 Ok(Expression::Loop(self.parse_block(body)?))
             },
             Token::If => {
                 let (condition, Some(Token::Braced(body))) = self.parse_expr(iter)? else {
-                    return self.error("expected '{{'");
+                    return self.error("expected '{'");
                 };
 
                 let block = self.parse_block(body)?;
