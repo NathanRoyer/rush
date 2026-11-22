@@ -675,6 +675,15 @@ impl Parser {
                 },
             };
 
+            let expr_stmt = |body: &[TokenData], expr: Expression| {
+                let constructor = match body.is_empty() {
+                    true => StatementData::Final,
+                    false => StatementData::Eval,
+                };
+
+                constructor(expr)
+            };
+
             let data = match &**token {
                 Token::Let => self.parse_let(&mut iter)?,
                 Token::For => self.parse_for(&mut iter)?,
@@ -724,16 +733,37 @@ impl Parser {
                         break;
                     }
 
-                    let expr = Expression::If(checks, fallback);
-                    advance_consumed(&mut body, iter);
 
-                    let constructor = match body.is_empty() {
-                        true => StatementData::Final,
-                        false => StatementData::Eval,
+                    advance_consumed(&mut body, iter);
+                    iter = body.iter();
+                    expr_stmt(body, Expression::If(checks, fallback))
+                },
+                // Matchs can also be statements or expressions
+                Token::Match => {
+                    let (subject, next) = self.parse_expr(&mut iter)?;
+                    let subject = Box::new(subject);
+
+                    let Some(Token::Braced(arms)) = next else {
+                        return self.error("expected '{'");
                     };
 
+                    let arm_vec = self.parse_arms(&mut arms.iter())?;
+
+                    advance_consumed(&mut body, iter);
                     iter = body.iter();
-                    constructor(expr)
+                    expr_stmt(body, Expression::Match(subject, arm_vec))
+                },
+                // Loops can also be statements or expressions
+                Token::Loop => {
+                    let Some(Token::Braced(block_stmts)) = iter.next().map(tok) else {
+                        return self.error("expected '{'");
+                    };
+
+                    let block = self.parse_block(block_stmts)?;
+
+                    advance_consumed(&mut body, iter);
+                    iter = body.iter();
+                    expr_stmt(body, Expression::Loop(block))
                 },
                 Token::Semi => {
                     advance_consumed(&mut body, iter);

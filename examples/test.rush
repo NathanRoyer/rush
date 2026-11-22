@@ -69,10 +69,11 @@ fn main() {
 
     /* STRING METHODS */
     let start = vs.split_once("greater");
+
     match start {
         NONE => warn("split_once: not found"),
         _ => info("split_once: '{start}' => '{vs}'"),
-    };
+    }
 
     /* PRIORITIES */
     let result = 5 + 0 * 3;
