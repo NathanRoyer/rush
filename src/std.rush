@@ -210,12 +210,12 @@ fn range(a: any_num, b: opt_num, c: opt_num) -> NumIter {
         } else {
             limit = b;
             start = a;
-        };
+        }
     } else {
         start = a;
         limit = b;
         step = c;
-    };
+    }
 
     NumIter {
         step,
@@ -228,7 +228,7 @@ fn avoid(iter: any, avoided: any) -> AvoidIter {
     if avoided == NONE {
         error("avoided cannot be void");
         return;
-    };
+    }
 
     AvoidIter {
         base: iter,
@@ -276,7 +276,7 @@ fn locate(iter: any, value: any) -> reg | void {
     for item in iter {
         if item == value {
             return i;
-        };
+        }
 
         i += 1;
     }
@@ -286,7 +286,7 @@ fn find(iter: any, func: func_ref) -> any {
     for item in iter {
         if func(item) {
             return item;
-        };
+        }
     }
 }
 
@@ -466,7 +466,7 @@ impl TakeIter {
     fn next(self) -> any {
         if self.remaining == 0 {
             return NONE;
-        };
+        }
 
         self.remaining -= 1;
         self.base.next()
@@ -494,14 +494,14 @@ impl UntilIter {
     fn next(self) -> any {
         if self.reached {
             return;
-        };
+        }
 
         let item = self.base.next();
 
         if item == self.end {
             self.reached = true;
             return;
-        };
+        }
 
         item
     }
@@ -528,14 +528,14 @@ impl ChainedIter {
     fn next(self) -> any {
         if self.switched {
             return self.b.next();
-        };
+        }
 
         let item = self.a.next();
 
         if item == NONE {
             self.switched = true;
             return self.b.next();
-        };
+        }
 
         item
     }

@@ -655,7 +655,7 @@ impl Parser {
         let local_offset = self.locals.len();
         let mut statements = Vec::new();
 
-        let skip = |body: &mut &[TokenData], iter: Tokens| {
+        let advance_consumed = |body: &mut &[TokenData], iter: Tokens| {
             let offset = body.len() - iter.count();
             *body = &body[offset..];
         };
@@ -685,8 +685,58 @@ impl Parser {
                     Some(Token::Semi) => StatementData::Continue,
                     _other => return self.error("expected ';'"),
                 },
+                // Ifs can be statements or expressions
+                // here we're parsing it as a statement
+                // which is a little tricky
+                Token::If => {
+                    let mut checks = Vec::new();
+                    let mut fallback = None;
+
+                    loop {
+                        let (condition, next) = self.parse_expr(&mut iter)?;
+
+                        let Some(Token::Braced(block_tokens)) = next else {
+                            return self.error("expected '{'");
+                        };
+
+                        let block = self.parse_block(&block_tokens)?;
+                        checks.push((condition, block));
+
+                        advance_consumed(&mut body, iter);
+                        iter = body.iter();
+
+                        let Some(Token::Else) = body.first().map(tok) else {
+                            break;
+                        };
+
+                        let _else = iter.next();
+                        let if_or_block = iter.next().map(tok);
+
+                        if let Some(Token::If) = if_or_block {
+                            continue;
+                        }
+
+                        let Some(Token::Braced(block_tokens)) = if_or_block else {
+                            return self.error("expected 'if' or '{'");
+                        };
+
+                        fallback = Some(self.parse_block(&block_tokens)?);
+                        break;
+                    }
+
+                    let expr = Expression::If(checks, fallback);
+                    advance_consumed(&mut body, iter);
+
+                    let constructor = match body.is_empty() {
+                        true => StatementData::Final,
+                        false => StatementData::Eval,
+                    };
+
+                    iter = body.iter();
+                    constructor(expr)
+                },
                 Token::Semi => {
-                    skip(&mut body, iter);
+                    advance_consumed(&mut body, iter);
                     continue;
                 },
                 _other => {
@@ -695,8 +745,8 @@ impl Parser {
 
                     let constructor = match last_token {
                         Some(Token::Semi) => StatementData::Eval,
-                        None => StatementData::Final,
                         Some(_other) => return self.error("expected ';'"),
+                        None => StatementData::Final,
                     };
 
                     constructor(expr)
@@ -708,7 +758,7 @@ impl Parser {
                 line: token.line,
             };
 
-            skip(&mut body, iter);
+            advance_consumed(&mut body, iter);
             statements.push(statement);
         }
 
