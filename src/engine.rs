@@ -1,4 +1,4 @@
-use super::builtin::{BuiltIn, Stores, Entry};
+use super::builtin::{BuiltIn, Stores, Entry, equal_test};
 use super::tokenizer::CodeStr;
 use alloc::string::String;
 use alloc::boxed::Box;
@@ -14,7 +14,7 @@ use super::{
 };
 
 pub type Fields = LiteMap<NameIndex, Expression>;
-pub type MatchArm = (TypeList, Expression);
+pub type MatchArm = (Vec<Expression>, Expression);
 pub type Block = Vec<Statement>;
 pub type LocalIndex = usize;
 
@@ -283,8 +283,19 @@ impl Engine {
                 let subject = self.eval(subject)?;
                 let mut ret = None;
 
-                for (type_list, expr) in arms {
-                    if type_list.is_empty() || type_list.contains(&subject.type_index) {
+                for (candidates, expr) in arms {
+                    let mut has_match = false;
+
+                    for expr in candidates {
+                        let value = self.eval(expr)?;
+
+                        if equal_test(self, &subject, &value) {
+                            has_match = true;
+                            break;
+                        }
+                    }
+
+                    if has_match | candidates.is_empty() {
                         ret = Some(self.eval(expr)?);
                         break;
                     }

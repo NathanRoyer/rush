@@ -159,6 +159,10 @@ pub fn check_builtin_types(ctx: &Context) {
     check("name", BuiltInType::Name as _);
 }
 
+pub fn equal_test(engine: &Engine, a: &Value, b: &Value) -> bool {
+    util::cmp(engine, a, b) == Ordering::Equal
+}
+
 enum Pair {
     Int(i128, i128),
     Reg(usize, usize),

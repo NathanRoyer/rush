@@ -70,8 +70,8 @@ fn main() {
     /* STRING METHODS */
     let start = vs.split_once("greater");
     match start {
-        Str => info("split_once: '{start}' => '{vs}'"),
-        void => warn("split_once: not found"),
+        NONE => warn("split_once: not found"),
+        _ => info("split_once: '{start}' => '{vs}'"),
     };
 
     /* PRIORITIES */

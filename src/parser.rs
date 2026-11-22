@@ -822,15 +822,7 @@ impl Parser {
     }
 
     fn parse_expr<'a>(&mut self, iter: &mut Tokens<'a>) -> Res<(Expression, MaybeToken<'a>)> {
-        let negate_m = self.context.names.negate;
         let mut parts = Vec::new();
-
-        let wrap_negate = |negate: bool, expr: Expression| {
-            match negate {
-                true => Expression::Method(Box::new(expr), negate_m, Vec::new()),
-                false => expr,
-            }
-        };
 
         loop {
             let (first, negate) = match iter.next().map(tok) {
@@ -889,7 +881,7 @@ impl Parser {
 
                         let Expression::Type(index) = expr else {
                             // could be 'if condition {'
-                            let expr = wrap_negate(negate, expr);
+                            let expr = self.wrap_negate(negate, expr);
                             let expr = self.finalize_expr(parts, expr);
                             return Ok((expr, next));
                         };
@@ -1001,7 +993,7 @@ impl Parser {
                     }
                     Some(other) => other,
                     None => {
-                        let expr = wrap_negate(negate, expr);
+                        let expr = self.wrap_negate(negate, expr);
                         let expr = self.finalize_expr(parts, expr);
                         return Ok((expr, None));
                     },
@@ -1019,16 +1011,17 @@ impl Parser {
                     Token::Minus => MathOp::Subtract,
                     Token::Plus => MathOp::Add,
                     other => {
-                        let expr = wrap_negate(negate, expr);
+                        let expr = self.wrap_negate(negate, expr);
                         let expr = self.finalize_expr(parts, expr);
                         return Ok((expr, Some(other)));
                     },
                 };
 
                 let expr = replace(&mut expr, Expression::None);
+                let left_hand = self.wrap_negate(negate, expr);
 
                 let part = ExprPart {
-                    left_hand: wrap_negate(negate, expr),
+                    left_hand,
                     math_op,
                 };
 
@@ -1038,7 +1031,7 @@ impl Parser {
         }
     }
 
-    fn parse_expr_base(&mut self, token: &Token, iter: &mut Tokens) -> Res<Expression> {
+    fn parse_small_expr(&mut self, token: &Token, iter: &mut Tokens) -> Res<Expression> {
         match token {
             Token::Alphanumeric(text) => {
                 let Ok(maybe_int) = parse_i128(text) else {
@@ -1060,22 +1053,6 @@ impl Parser {
                     Some(Item::Type(i)) => Ok(Expression::Type(i)),
                     _other => return self.error("invalid number, item or local"),
                 }
-            },
-            Token::Bracketed(tokens) => {
-                let mut items = Vec::new();
-                let mut iter = tokens.iter();
-
-                while iter.len() != 0 {
-                    let expr = match self.parse_expr(&mut iter)? {
-                        (expr, None) => expr,
-                        (expr, Some(Token::Comma)) => expr,
-                        _other => return self.error("expected comma"),
-                    };
-
-                    items.push(expr);
-                }
-
-                Ok(Expression::Array(items))
             },
             Token::CodeStr(data) => {
                 let mut dyn_parts = Vec::new();
@@ -1100,6 +1077,28 @@ impl Parser {
 
                 Ok(Expression::ConstStr(code_str))
             },
+            Token::Bracketed(tokens) => {
+                let mut items = Vec::new();
+                let mut iter = tokens.iter();
+
+                while iter.len() != 0 {
+                    let expr = match self.parse_expr(&mut iter)? {
+                        (expr, None) => expr,
+                        (expr, Some(Token::Comma)) => expr,
+                        _other => return self.error("expected comma"),
+                    };
+
+                    items.push(expr);
+                }
+
+                Ok(Expression::Array(items))
+            },
+            _other => return self.error("invalid expression / instruction"),
+        }
+    }
+
+    fn parse_expr_base(&mut self, token: &Token, iter: &mut Tokens) -> Res<Expression> {
+        match token {
             Token::Braced(tokens) => {
                 let body = self.parse_block(tokens)?;
                 Ok(Expression::Block(body))
@@ -1131,7 +1130,7 @@ impl Parser {
                 let checks = vec![(condition, block)];
                 Ok(Expression::If(checks, None))
             },
-            _other => return self.error("invalid expression / instruction"),
+            _other => self.parse_small_expr(token, iter),
         }
     }
 
@@ -1151,17 +1150,35 @@ impl Parser {
         let mut arms = Vec::new();
 
         while iter.len() != 0 {
-            let (list, next) = self.parse_type_spec(iter)?;
+            let mut candidates = Vec::new();
 
-            let Some(Token::Then) = next else {
-                return self.error("expected '|' or ';'");
-            };
+            loop {
+                let (first, negate) = match iter.next().map(tok) {
+                    Some(Token::Minus) => (iter.next().map(tok), true),
+                    other => (other, false),
+                };
+
+                let Some(first) = first else {
+                    return self.error("expected an expression");
+                };
+
+                if *first != Token::Alphanumeric("_") {
+                    let expr = self.parse_small_expr(first, iter)?;
+                    candidates.push(self.wrap_negate(negate, expr));
+                }
+
+                match iter.next().map(tok) {
+                    Some(Token::Then) => break,
+                    Some(Token::Or) => continue,
+                    _other => return self.error("expected '|' or '=>'"),
+                }
+            }
 
             let (expr, Some(Token::Comma)) = self.parse_expr(iter)? else {
                 return self.error("expected ','");
             };
 
-            arms.push((list, expr));
+            arms.push((candidates, expr));
         }
 
         Ok(arms)
@@ -1188,6 +1205,15 @@ impl Parser {
         match negate || !parts.is_empty() {
             true => self.error("cannot perform math on an assignment"),
             false => Ok((expr, next)),
+        }
+    }
+
+    fn wrap_negate(&self, negate: bool, expr: Expression) -> Expression {
+        let negate_m = self.context.names.negate;
+
+        match negate {
+            true => Expression::Method(Box::new(expr), negate_m, Vec::new()),
+            false => expr,
         }
     }
 
@@ -1224,14 +1250,11 @@ impl Parser {
 }
 
 fn try_expression(locals: usize, line: usize, inner: Expression) -> Expression {
-    use crate::builtin::BuiltInType;
-    let void_type = BuiltInType::Void as TypeIndex;
-
     let store_st = Statement { data: StatementData::LocalPush(vec![], Some(inner)), line };
     let load_ex = Expression::Local(locals);
 
     let return_st = Statement { data: StatementData::Return(None), line };
-    let arm_none = (vec![void_type], Expression::Block(vec![return_st]));
+    let arm_none = (vec![Expression::None], Expression::Block(vec![return_st]));
     let arm_some = (vec![], load_ex.clone());
 
     let match_ex = Expression::Match(Box::new(load_ex), vec![arm_none, arm_some]);
