@@ -241,6 +241,10 @@ impl Context {
         }
     }
 
+    fn is_trait_fellow(&self, value_type: TypeIndex, trait_type: TypeIndex) -> bool {
+        self.types[value_type].traits.contains_key(&trait_type)
+    }
+
     pub fn define(&mut self, mod_name: &str, module: &str) -> Result<(), ParsingError> {
         let mut slice = module;
         let Ok(tokens) = tokenizer::tokenize(&mut slice) else {

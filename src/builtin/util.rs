@@ -101,7 +101,7 @@ pub fn different(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(BuiltIn::Bool(result)))
 }
 
-fn map_find(engine: &Engine, map: MapIndex, index: &Value) -> Result<usize, usize> {
+pub fn map_find(engine: &Engine, map: MapIndex, index: &Value) -> Result<usize, usize> {
     let map = engine.stores.get_map(map).unwrap();
     let entry_cmp = |a: &Entry| cmp(engine, &a.key, index);
 

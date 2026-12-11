@@ -5,7 +5,7 @@ use core::fmt::Write;
 use alloc::sync::Arc;
 
 pub use store::{Stores, Entry, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
-pub use util::dump;
+pub use util::{dump, map_find};
 
 use util::{println, dump_entry, get, set, ordering, different};
 use util::{push, len, has, nth, find_str, copy_str, cut_str};
@@ -17,34 +17,6 @@ use util::{T_F64, T_REG, T_INT, num_from};
 mod store;
 mod math;
 mod util;
-
-/*
-
-- <iter>: .len, .next, .skip, .take, .until, .avoid, .contains, .find, .locate, .filter, .chain, .eval, .join(method)
-- <num_iter>: .iter, .until
-- <edit>: .insert, .remove
-- <index>: .has, .get, .set
-- <eq>: .eq, .ne
-- <cmp>: .lt, .gt, .lte, .gte
-- <math>: .add, .sub, .mul, .div, .clamp
-- <num_from>: from_hex, from_dec, from_oct
-- <num_to>: .to_hex, .to_dec, .to_oct
-- <enc_int>: .encode_[be/le/ne]_[size]
-- <dec_int>: decode_[be/le/ne]_[size]
-- <enc_float>: .to_f32, .to_f64
-- <dec_float>: from_f32, from_f64
-- <float>: .round, .trunc, .fract, .abs, .ceil, .floor
-- <char>: .as_char
-
-- bool: <eq>, .as_i8, .as_u8, .map(true, false)
-- int: <eq>, <cmp>, <num_iter>, <math>, <num_from>, <num_to>, <enc_int>, <dec_int>, .abs
-- reg: <eq>, <cmp>, <num_iter>, <math>, <num_from>, <num_to>, <enc_int>, <dec_int>, <char>
-- f32, f64: <eq>, <cmp>, <math>, <num_from>, <num_from>, <enc_float>, <dec_float>, <float>
-- str: <eq>, <cmp>, <iter>, .concat, .replace, .split, .lines, .as_bytes, from_bytes, .parse_toml, .parse_json, .code_point
-- vec: <eq>, <iter>, <index>, <edit>, .push, .extend
-- map: <eq>, <iter>, <index>, <edit>, .keep_sorted, .keys
-
-*/
 
 /// Core underlying object of all [`Value`]s
 #[derive(Clone, Debug, Default)]

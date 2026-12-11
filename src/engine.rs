@@ -1,4 +1,4 @@
-use super::builtin::{BuiltIn, Stores, Entry, equal_test};
+use super::builtin::{BuiltIn, Stores, Entry, equal_test, map_find};
 use super::tokenizer::CodeStr;
 use alloc::string::String;
 use alloc::boxed::Box;
@@ -23,11 +23,11 @@ pub type LocalIndex = usize;
 pub enum Expression {
     Assignment(Box<Expression>, Box<Expression>, Option<NameIndex>),
     Method(Box<Expression>, NameIndex, Vec<Expression>),
-    FnCall(Box<Expression>, Vec<Expression>),
-    Match(Box<Expression>, Vec<MatchArm>),
-    Index(Box<Expression>, Box<Expression>),
-    Field(Box<Expression>, NameIndex),
     If(Vec<(Expression, Block)>, Option<Block>),
+    FnCall(Box<Expression>, Vec<Expression>),
+    Index(Box<Expression>, Box<Expression>),
+    Match(Box<Expression>, Vec<MatchArm>),
+    Field(Box<Expression>, NameIndex),
     ConstStr(CodeStr<LocalIndex>),
     Struct(TypeIndex, Fields),
     Array(Vec<Expression>),
@@ -515,6 +515,57 @@ impl Engine {
         Err(Panic::new("method not found", [type_val, name_val]))
     }
 
+    fn struct_cast(&mut self, map_value: Value, spec: &[TypeIndex], panic_msg: &'static str) -> Option<Value> {
+        let BuiltIn::Map(map_i, _rc) = &map_value.built_in else {
+            return None;
+        };
+
+        let ctx = self.context.clone();
+        let mut entries = Vec::new();
+
+        for index in spec {
+            let type_info = &ctx.types[*index];
+
+            let TypeData::Struct(fields) = &type_info.data else {
+                continue;
+            };
+
+            for field in fields {
+                let crate::Field { name, spec } = field;
+                let key = BuiltIn::Name(*name).into();
+
+                let Ok(entry_i) = map_find(self, *map_i, &key) else {
+                    break;
+                };
+
+                let map = self.stores.get_map(*map_i).unwrap();
+                let entry_value = map.inner[entry_i].value.clone();
+
+                let Ok(value) = self.type_check(entry_value, spec, panic_msg) else {
+                    break;
+                };
+
+                let entry = Entry {
+                    key,
+                    value,
+                };
+
+                entries.push(entry);
+            }
+
+            if entries.len() != fields.len() {
+                entries.clear();
+                continue;
+            }
+
+            let mut map = self.stores.new_map(entries, false);
+            map.type_index = *index;
+            return Some(map);
+        }
+
+        None
+    }
+
     fn type_check(&mut self, value: Value, spec: &[TypeIndex], panic_msg: &'static str) -> FuncRes {
         if spec.is_empty() {
             return Ok(value);
@@ -530,6 +581,12 @@ impl Engine {
             return Ok(Value::from(value.built_in));
         }
 
+        if let BuiltIn::Map(..) = value.built_in {
+            if let Some(struct_value) = self.struct_cast(value.clone(), spec, panic_msg) {
+                return Ok(struct_value);
+            }
+        }
+
         let ctx = self.context.clone();
 
         for index in spec {
@@ -537,18 +594,13 @@ impl Engine {
             let handle = &ctx.types[*index];
 
             if let TypeData::Trait(_) = &handle.data {
-                let fg_type = &ctx.types[value.type_index];
-                let bg_type = &ctx.types[inner_type_index];
+                let a = ctx.is_trait_fellow(value.type_index, *index);
+                let b = ctx.is_trait_fellow(inner_type_index, *index);
 
-                if fg_type.traits.contains_key(&index) {
-                    return Ok(value);
+                match a || b {
+                    true => return Ok(value),
+                    false => continue,
                 }
-
-                if bg_type.traits.contains_key(&index) {
-                    return Ok(Value::from(value.built_in));
-                }
-
-                continue;
             }
 
             if let TypeData::Alias(list) = &handle.data {
