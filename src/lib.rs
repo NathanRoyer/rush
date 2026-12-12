@@ -96,9 +96,13 @@ impl Panic {
         i = self.data.len();
         for value in &self.data {
             let fg_type = &ctx.types[value.type_index];
-            let path = ctx.stringify_path(&fg_type.canonical_path);
+            let path = &fg_type.canonical_path;
             let mut repr = String::new();
+            ctx.stringify_path(path, &mut repr);
+            repr += "] ";
+
             builtin::dump(&mut repr, &engine, &value);
+
             let mut truncated = false;
 
             while repr.len() > 80 {
@@ -110,7 +114,7 @@ impl Panic {
                 repr.push('…');
             }
 
-            let _ = writeln!(out, "{i}. [{path}] {repr}");
+            let _ = writeln!(out, "{i}. [{repr}");
             i -= 1;
         }
 
@@ -197,17 +201,14 @@ impl Context {
         self.built_in_funcs.insert(name, ptr);
     }
 
-    fn stringify_path(&self, path: &[NameIndex]) -> String {
-        let mut out = String::new();
-
+    fn stringify_path(&self, path: &[NameIndex], out: &mut String) {
         for index in path {
-            out += &self.names[*index];
-            out += "::";
+            *out += &self.names[*index];
+            *out += "::";
         }
 
         out.pop();
         out.pop();
-        out
     }
 
     fn tag_trait_fellows(&mut self) {

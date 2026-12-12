@@ -111,6 +111,7 @@ pub struct Stores {
     vec_store: Store<ValueVec>,
     map_store: Store<ValueMap>,
     vectors: Vec<Vec<Value>>,
+    strings: Vec<String>,
 }
 
 impl Stores {
@@ -180,6 +181,18 @@ impl Stores {
         Value::from(BuiltIn::Map(i, ref_count))
     }
 
+    pub fn string(&mut self) -> String {
+        self.strings.pop().unwrap_or_default()
+    }
+
+    pub fn collect_string(&mut self, mut string: String) {
+        string.clear();
+
+        if string.capacity() < MAX_COLLECTED_VEC_CAP {
+            self.strings.push(string);
+        }
+    }
+
     pub fn value_vec<I: IntoIterator<Item = Value>>(&mut self, src: I) -> Vec<Value> {
         let mut vec = self.vectors.pop().unwrap_or_default();
         vec.extend(src);
@@ -216,7 +229,9 @@ impl Stores {
         match value.built_in {
             Str(RefIndex(index, _pd), rc) => {
                 if Arc::strong_count(&rc) == 2 {
-                    self.str_store.slots[index].take();
+                    let slot = &mut self.str_store.slots[index];
+                    let string = slot.take().unwrap().inner;
+                    self.collect_string(string);
                 }
             },
             Vec(RefIndex(index, _pd), rc) => {

@@ -11,13 +11,14 @@ pub fn println<const MODE: u8>(engine: &mut Engine, parameters: Vec<Value>) -> F
         return Ok(Value::default());
     }
 
-    let mut tmp = String::new();
+    let mut tmp = engine.stores.string();
 
     for value in parameters.iter() {
         dump(&mut tmp, engine, value);
     }
 
     engine.log(MODE, &tmp);
+    engine.stores.collect_string(tmp);
     engine.collect_value_vec(parameters);
 
     Ok(Value::default())
@@ -28,7 +29,7 @@ pub fn dump_entry(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         return Err(Panic::new("bad parameters", []));
     };
 
-    let mut repr = String::new();
+    let mut repr = engine.stores.string();
     dump(&mut repr, engine, value);
     engine.collect_value_vec(parameters);
     Ok(engine.stores.new_string(repr))
@@ -86,14 +87,14 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
             *dst += "<";
             let ctx = &engine.context;
             let path = &ctx.types[*i].canonical_path;
-            *dst += &ctx.stringify_path(path);
+            ctx.stringify_path(path, dst);
             *dst += ">";
         },
         BuiltIn::Func(i) => {
             *dst += "<";
             let ctx = &engine.context;
             let path = &ctx.functions[*i].canonical_path;
-            *dst += &ctx.stringify_path(path);
+            ctx.stringify_path(path, dst);
             *dst += ">";
         },
         BuiltIn::Name(i) => *dst += &engine.context.names[*i],

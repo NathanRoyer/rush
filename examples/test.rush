@@ -90,7 +90,7 @@ fn main() {
     info("priorities: {result}; expected = {expected}");
 
     /* FLOAT */
-    let f = 10.0 / -8.0;
+    let f = 10.0 / -8;
     info("base: ", f);
     info("fract: ", f.fract());
     info("floor: ", f.floor());

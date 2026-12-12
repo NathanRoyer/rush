@@ -1,6 +1,5 @@
 use super::builtin::{BuiltIn, Stores, equal_test, map_find};
 use super::tokenizer::CodeStr;
-use alloc::string::String;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -186,8 +185,9 @@ impl Engine {
 
         if let Err(panic) = &mut ret {
             let path = &func.canonical_path;
-            let path = self.context.stringify_path(path);
-            panic.add_to_call_stack(path, self.line);
+            let mut path_str = self.stores.string();
+            self.context.stringify_path(path, &mut path_str);
+            panic.add_to_call_stack(path_str, self.line);
         }
 
         self.line = line_bck;
@@ -429,7 +429,8 @@ impl Engine {
                 self.stores.new_map(keys, values, true)
             },
             Expression::ConstStr(data) => {
-                let mut string = String::with_capacity(data.lit_end.len());
+                let mut string = self.stores.string();
+                string.reserve(data.lit_end.len());
 
                 for part in &data.dyn_parts {
                     string += &part.prefix;
