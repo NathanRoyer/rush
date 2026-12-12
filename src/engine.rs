@@ -2,7 +2,6 @@ use super::builtin::{BuiltIn, Stores, equal_test, map_find};
 use super::tokenizer::CodeStr;
 use alloc::string::String;
 use alloc::boxed::Box;
-use litemap::LiteMap;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::mem::take;
@@ -13,7 +12,6 @@ use super::{
 };
 
 pub type MatchArm = (Vec<Expression>, Expression);
-pub type Fields = LiteMap<NameIndex, Expression>;
 pub type Block = Vec<Statement>;
 pub type LocalIndex = usize;
 
@@ -27,8 +25,8 @@ pub enum Expression {
     Index(Box<Expression>, Box<Expression>),
     Match(Box<Expression>, Vec<MatchArm>),
     Field(Box<Expression>, NameIndex),
+    Struct(TypeIndex, Vec<Expression>),
     ConstStr(CodeStr<LocalIndex>),
-    Struct(TypeIndex, Fields),
     Array(Vec<Expression>),
     Const(ConstIndex),
     Local(LocalIndex),
@@ -392,33 +390,29 @@ impl Engine {
             Expression::Struct(type_index, fields) => {
                 let ctx = self.context.clone();
                 let handle = &ctx.types[*type_index];
-                let mut remaining = fields.len();
-                let none = Expression::None;
 
                 let mut keys = self.value_vec([]);
                 let mut values = self.value_vec([]);
 
-                let TypeData::Struct(field_defs) = &handle.data else {
+                let TypeData::Struct(field_map) = &handle.data else {
                     return Panic::new("not a struct", []).as_exit();
                 };
 
-                for field in field_defs {
-                    let maybe_expr = fields.get(&field.name);
-                    remaining -= maybe_expr.is_some() as usize;
+                assert_eq!(fields.len(), field_map.len());
+                let mut expr_iter = fields.iter();
+
+                for (name, spec) in field_map {
+                    let expr = expr_iter.next().unwrap();
+                    let value = self.eval(expr)?;
 
                     let msg = "value did not pass field type check";
-                    let value = self.eval(maybe_expr.unwrap_or(&none))?;
-                    let value = self.type_check(value, &field.spec, msg)?;
+                    let value = self.type_check(value, &spec, msg)?;
 
-                    keys.push(Value::from(BuiltIn::Name(field.name)));
+                    keys.push(Value::from(BuiltIn::Name(*name)));
                     values.push(value);
                 }
 
-                if remaining > 0 {
-                    return Panic::new("unexpected field(s)", []).as_exit();
-                }
-
-                let mut value = self.stores.new_map(keys, values, false);
+                let mut value = self.stores.new_map(keys, values, true);
                 value.type_index = *type_index;
                 value
             },
@@ -546,8 +540,7 @@ impl Engine {
                 continue;
             };
 
-            for field in fields {
-                let crate::Field { name, spec } = field;
+            for (name, spec) in fields.iter() {
                 let key = BuiltIn::Name(*name).into();
 
                 let Ok(entry_i) = map_find(self, *map_i, &key) else {
@@ -566,12 +559,14 @@ impl Engine {
             }
 
             if values.len() != fields.len() {
-                keys.clear();
-                values.clear();
+                self.collect_value_vec(keys);
+                self.collect_value_vec(values);
+                values = self.value_vec([]);
+                keys = self.value_vec([]);
                 continue;
             }
 
-            let mut map = self.stores.new_map(keys, values, false);
+            let mut map = self.stores.new_map(keys, values, true);
             map.type_index = *index;
             return Some(map);
         }

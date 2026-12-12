@@ -5,8 +5,8 @@ use super::engine::{
 };
 
 use super::{
-    Function, TypeData, Field, NameIndex, ItemPath, Names,
-    Context, TypeIndex, FuncData, TypeList, Item, Type,
+    Function, TypeData, NameIndex, ItemPath, Names, Type,
+    Context, TypeIndex, FuncData, TypeList, Item,
 };
 
 use alloc::string::{String, ToString};
@@ -74,7 +74,8 @@ pub fn define(
     parser.set_mod_path(&[mod_name]);
     parser.declare_items(&mut tokens.iter())?;
     parser.declare_methods(&mut tokens.iter())?;
-    parser.define_items(&mut tokens.iter())?;
+    parser.define_types(&mut tokens.iter())?;
+    parser.define_other(&mut tokens.iter())?;
 
     *ctx = parser.context;
 
@@ -242,19 +243,31 @@ impl Parser {
         Ok(())
     }
 
-    fn define_items(&mut self, iter: &mut Tokens) -> Res<()> {
+    fn define_types(&mut self, iter: &mut Tokens) -> Res<()> {
         while let Some(token) = iter.next() {
             self.line = token.line;
 
             match &**token {
                 Token::Struct => self.define_struct(iter)?,
+                Token::Type => self.define_alias(iter)?,
+                _other => (),
+            }
+        }
+
+        Ok(())
+    }
+
+    fn define_other(&mut self, iter: &mut Tokens) -> Res<()> {
+        while let Some(token) = iter.next() {
+            self.line = token.line;
+
+            match &**token {
                 Token::Trait => self.define_trait(iter)?,
                 Token::Const => self.define_const(iter)?,
-                Token::Type => self.define_alias(iter)?,
                 Token::Impl => self.define_impl(iter)?,
                 Token::Fn => self.define_fn(iter, None)?,
                 Token::Use => self.skip_item(iter)?,
-                _other => unreachable!(),
+                _other => (),
             }
         }
 
@@ -446,11 +459,11 @@ impl Parser {
                 return self.error("expected '|' or ','");
             };
 
-            fields.push(Field {
-                name,
-                spec,
-            });
+            fields.push((name, spec));
         }
+
+        let names = &self.context.names;
+        fields.sort_by_key(|(name_i, _)| &names[*name_i]);
 
         let handle = &mut self.context.types[index];
         handle.canonical_path = canonical_path;
@@ -915,10 +928,6 @@ impl Parser {
                             return Ok((expr, next));
                         };
 
-                        let TypeData::Struct(_) = self.context.types[index].data else {
-                            return self.error("unexpected '{'");
-                        };
-
                         while iter.len() != 0 {
                             let name = self.parse_name(&mut iter)?;
 
@@ -943,7 +952,23 @@ impl Parser {
                             }
                         }
 
-                        expr = Expression::Struct(index, fields);
+                        let TypeData::Struct(field_defs) = &self.context.types[index].data else {
+                            return self.error("type is not a struct");
+                        };
+
+                        let names = &self.context.names;
+                        let mut fields = fields.into_tuple_vec();
+                        fields.sort_by_key(|(name_i, _)| &names[*name_i]);
+
+                        let reference = field_defs.iter().map(|(k, _)| k);
+                        let encountered = fields.iter().map(|(k, _)| k);
+
+                        if Iterator::ne(reference, encountered) {
+                            return self.error("fields differ from struct declaration");
+                        }
+
+                        let field_exprs = fields.into_iter().map(|(_, e)| e).collect();
+                        expr = Expression::Struct(index, field_exprs);
                         continue;
                     },
                     Some(Token::Bracketed(tokens)) => {

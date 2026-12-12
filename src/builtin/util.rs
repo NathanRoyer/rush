@@ -54,7 +54,13 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
             *dst += "]";
         },
         BuiltIn::Map(i, _rc) => {
-            // todo: show type
+            if value.type_index != value.built_in.type_index() {
+                let type_info = &engine.context.types[value.type_index];
+                let path = &type_info.canonical_path;
+                let name = path.last().expect("no struct name?");
+                *dst += &engine.context.names[*name];
+                *dst += " ";
+            }
 
             *dst += "{ ";
             let map = stores.get_map(*i).unwrap();
@@ -262,7 +268,7 @@ pub fn get(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let result = match index_i {
         Ok(i) => Ok(map.values[i].clone()),
         Err(_) if first_class_map(&this) => Ok(Value::default()),
-        Err(_) => Err(Panic::new("no such field", [])),
+        Err(_) => Err(Panic::new("get: no such field", [index.clone()])),
     };
 
     engine.collect_value_vec(parameters);
@@ -311,9 +317,8 @@ pub fn set(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
             Ok(Value::default())
         },
         Err(_) => {
-            engine.stores.collect(index);
             engine.stores.collect(new_value);
-            Err(Panic::new("no such field", []))
+            Err(Panic::new("set: no such field", [index]))
         },
     }
 }

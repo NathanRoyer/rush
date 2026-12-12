@@ -1,6 +1,7 @@
 #![no_std]
 
 extern crate alloc;
+extern crate std;
 
 use alloc::string::{String, ToString};
 use core::mem::replace;
@@ -117,14 +118,12 @@ impl Panic {
     }
 }
 
-struct Field {
-    name: NameIndex,
-    spec: TypeList,
-}
+// sorted by name string (not name index)
+type Fields = Vec<(NameIndex, TypeList)>;
 
 enum TypeData {
     Trait(Vec<NameIndex>),
-    Struct(Vec<Field>),
+    Struct(Fields),
     Alias(TypeList),
 }
 

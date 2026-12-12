@@ -16,17 +16,20 @@ pub type VecIndex = RefIndex<ValueVec>;
 /// Index to a map in a [`Stores`]
 pub type MapIndex = RefIndex<ValueMap>;
 
+#[derive(Debug)]
 pub struct RushStr {
     inner: String,
     ref_count: RefCount,
 }
 
+#[derive(Debug)]
 pub struct ValueVec {
     inner: Vec<Value>,
     ref_count: RefCount,
 }
 
 /// Internal map object
+#[derive(Debug)]
 pub struct ValueMap {
     pub keys: Vec<Value>,
     pub values: Vec<Value>,
