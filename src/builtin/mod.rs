@@ -1,8 +1,10 @@
 use super::{NameIndex, TypeIndex, FuncIndex, Context, Value, FuncRes, Panic, Item};
 use super::engine::{Engine, Expression};
+use alloc::string::String;
 use core::cmp::Ordering;
 use core::fmt::Write;
 use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 pub use store::{Stores, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::{dump, map_find};
@@ -199,3 +201,130 @@ impl BuiltIn {
         }
     }
 }
+
+pub trait Param {
+    fn into_value(&self, engine: &mut Engine) -> Value;
+}
+
+impl Param for &str {
+    fn into_value(&self, engine: &mut Engine) -> Value {
+        let mut string = engine.stores.string();
+        string += self;
+        engine.stores.new_string(string)
+    }
+}
+
+impl<T: Param> Param for [T] {
+    fn into_value(&self, engine: &mut Engine) -> Value {
+        let mut vec = engine.value_vec([]);
+
+        for item in self.iter() {
+            vec.push(item.into_value(engine));
+        }
+
+        engine.stores.new_vec(vec)
+    }
+}
+
+impl Param for f64 {
+    fn into_value(&self, _engine: &mut Engine) -> Value {
+        Value::from(BuiltIn::Float(*self))
+    }
+}
+
+impl Param for f32 {
+    fn into_value(&self, _engine: &mut Engine) -> Value {
+        Value::from(BuiltIn::Float(*self as f64))
+    }
+}
+
+pub trait RetVal: Sized {
+    fn from_value(value: Value, engine: &mut Engine) -> Option<Self>;
+}
+
+impl RetVal for String {
+    fn from_value(value: Value, engine: &mut Engine) -> Option<Self> {
+        let BuiltIn::Str(i, _rc) = &value.built_in else {
+            return None;
+        };
+
+        let mut out = engine.stores.string();
+        out += engine.stores.get_str(*i).unwrap();
+        engine.stores.collect(value);
+        Some(out)
+    }
+}
+
+impl<T: RetVal> RetVal for Vec<T> {
+    fn from_value(value: Value, engine: &mut Engine) -> Option<Self> {
+        let BuiltIn::Vec(vec_i, _rc) = &value.built_in else {
+            return None;
+        };
+
+        let len =  engine.stores.get_vec(*vec_i).unwrap().len();
+
+        let mut vec = Vec::with_capacity(len);
+
+        for i in 0..len {
+            let input = engine.stores.get_vec(*vec_i).unwrap();
+            let value = input[i].clone();
+            let thing = T::from_value(value, engine)?;
+            vec.push(thing);
+        }
+
+        engine.stores.collect(value);
+        Some(vec)
+    }
+}
+
+impl RetVal for f64 {
+    fn from_value(value: Value, _engine: &mut Engine) -> Option<Self> {
+        match &value.built_in {
+            BuiltIn::Int(i) if (*i as f64) as i128 == *i => Some(*i as f64),
+            BuiltIn::Reg(r) if (*r as f64) as usize == *r => Some(*r as f64),
+            BuiltIn::Float(f) => Some(*f),
+            _ => None,
+        }
+    }
+}
+
+impl RetVal for f32 {
+    fn from_value(value: Value, engine: &mut Engine) -> Option<Self> {
+        let f = f64::from_value(value, engine)?;
+        (((f as f32) as f64) == f).then_some(f as f32)
+    }
+}
+
+impl RetVal for () {
+    fn from_value(value: Value, engine: &mut Engine) -> Option<Self> {
+        engine.stores.collect(value);
+        Some(())
+    }
+}
+
+macro_rules! ext_num {
+    ($number:ty) => {
+        impl Param for $number {
+            fn into_value(&self, _engine: &mut Engine) -> Value {
+                match (*self as usize) as $number == *self {
+                    true => Value::from(BuiltIn::Reg(*self as usize)),
+                    false => Value::from(BuiltIn::Int(*self as i128)),
+                }
+            }
+        }
+
+        impl RetVal for $number {
+            fn from_value(value: Value, _engine: &mut Engine) -> Option<Self> {
+                match &value.built_in {
+                    BuiltIn::Int(i) if (*i as $number) as i128 == *i => Some(*i as $number),
+                    BuiltIn::Reg(r) if (*r as $number) as usize == *r => Some(*r as $number),
+                    BuiltIn::Float(f) if (*f as $number) as f64 == *f => Some(*f as $number),
+                    _ => None,
+                }
+            }
+        }
+    }
+}
+
+ext_num!(u8); ext_num!(u16); ext_num!(u32); ext_num!(u64); ext_num!(u128); ext_num!(usize);
+ext_num!(i8); ext_num!(i16); ext_num!(i32); ext_num!(i64); ext_num!(i128); ext_num!(isize);

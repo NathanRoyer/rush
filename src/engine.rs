@@ -1,5 +1,6 @@
-use super::builtin::{BuiltIn, Stores, equal_test, map_find};
+use super::builtin::{BuiltIn, Param, RetVal, Stores, equal_test, map_find};
 use super::tokenizer::CodeStr;
+use alloc::string::String;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -88,16 +89,39 @@ impl From<Panic> for BlockExit {
     }
 }
 
-impl Engine {
-    pub fn new(context: Arc<Context>, logger: Logger) -> Self {
+impl Clone for Engine {
+    fn clone(&self) -> Self {
         Self {
+            context: self.context.clone(),
             stores: Stores::default(),
             call_stack: Vec::new(),
             locals: Vec::new(),
-            context,
+            logger: self.logger,
+            line: 0,
+        }
+    }
+}
+
+impl Engine {
+    pub fn new(mut context: Context, logger: Logger) -> Self {
+        context.tag_trait_fellows();
+
+        Self {
+            context: Arc::new(context),
+            stores: Stores::default(),
+            call_stack: Vec::new(),
+            locals: Vec::new(),
             logger,
             line: 0,
         }
+    }
+
+    pub fn set_logger(&mut self, logger: Logger) {
+        self.logger = logger;
+    }
+
+    pub fn context(&mut self) -> Option<&mut Context> {
+        Arc::get_mut(&mut self.context)
     }
 
     pub fn value_vec<I: IntoIterator<Item = Value>>(&mut self, src: I) -> Vec<Value> {
@@ -127,6 +151,16 @@ impl Engine {
             (self.logger)(fname, self.line, level, message);
         } else {
             (self.logger)("???", self.line, level, message);
+        }
+    }
+
+    pub fn call_nice<R: RetVal>(&mut self, i: FuncIndex, parameters: &[&dyn Param]) -> Result<R, String> {
+        let mut p_vec = self.value_vec([]);
+        p_vec.extend(parameters.iter().map(|p| p.into_value(self)));
+        let value = self.call(i, p_vec).map_err(|p| p.dump(self))?;
+        match R::from_value(value, self) {
+            None => Err(String::from("failed to convert result to nice type")),
+            Some(ret) => Ok(ret),
         }
     }
 

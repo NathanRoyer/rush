@@ -1,15 +1,13 @@
+#![doc = include_str!("../README.md")]
 #![no_std]
 
 extern crate alloc;
-extern crate std;
 
 use alloc::string::{String, ToString};
-use core::mem::replace;
 use litemap::LiteMap;
 use core::fmt::Write;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use alloc::vec;
 
 mod tokenizer;
 mod builtin;
@@ -261,36 +259,24 @@ impl Context {
         parser::define(self, mod_name, &tokens)
     }
 
-    pub fn run(&mut self, logger: Logger) -> Result<(), String> {
-        self.tag_trait_fellows();
-
-        let funcs = &self.functions;
-        let main_name = self.names.main;
-
+    pub fn find_func(&self, module: &str, function: &str) -> Option<FuncIndex> {
         let mut main_i = None;
 
-        for (i, func) in funcs.iter().enumerate() {
-            if func.canonical_path.last() == Some(&main_name) {
+        let module = self.names.find(module)?;
+        let function = self.names.find(function)?;
+
+        for (i, func) in self.functions.iter().enumerate() {
+            let [m, f] = &*func.canonical_path else {
+                continue;
+            };
+
+            if [*m, *f] == [module, function] {
                 let None = main_i.replace(i) else {
-                    return Err("multiple 'main' function definitions".to_string());
+                    return None;
                 };
             }
         }
 
-        let Some(i) = main_i else {
-            return Err("no 'main' function definition".to_string());
-        };
-
-        let this = Arc::new(replace(self, Self::empty()));
-        let mut engine = Engine::new(this.clone(), logger);
-
-        if let Err(panic) = engine.call(i, vec![]) {
-            return Err(panic.dump(&engine));
-        }
-
-        core::mem::drop(engine);
-        *self = Arc::into_inner(this).unwrap();
-
-        Ok(())
+        main_i
     }
 }

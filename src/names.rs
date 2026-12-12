@@ -14,7 +14,6 @@ pub struct Names {
     pub equal: NameIndex,
     pub dump: NameIndex,
     pub less: NameIndex,
-    pub main: NameIndex,
     pub next: NameIndex,
     pub from: NameIndex,
     pub add: NameIndex,
@@ -43,7 +42,6 @@ impl Default for Names {
         let equal = push("equal");
         let dump = push("dump");
         let less = push("less");
-        let main = push("main");
         let next = push("next");
         let from = push("from");
         let add = push("add");
@@ -63,7 +61,6 @@ impl Default for Names {
             equal,
             dump,
             less,
-            main,
             next,
             from,
             add,
@@ -88,7 +85,6 @@ impl Names {
             equal: NameIndex::MAX,
             dump: NameIndex::MAX,
             less: NameIndex::MAX,
-            main: NameIndex::MAX,
             next: NameIndex::MAX,
             from: NameIndex::MAX,
             add: NameIndex::MAX,
@@ -97,10 +93,14 @@ impl Names {
         }
     }
 
+    pub fn find(&self, name: &str) -> Option<NameIndex> {
+        self.store.iter().position(|n| n == name)
+    }
+
     pub fn get(&mut self, name: &str) -> NameIndex {
         let mut index = self.store.len();
 
-        match self.store.iter().position(|n| n == name) {
+        match self.find(name) {
             Some(i) => index = i,
             None => self.store.push(name.to_string()),
         };

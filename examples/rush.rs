@@ -1,6 +1,7 @@
 use std::fs::read_to_string;
 use std::io::Write;
-use rush::Context;
+
+use rush::{Context, Engine};
 
 fn log(_func: &str, _line: usize, _level: u8, msg: &str) {
     println!("{msg}");
@@ -13,7 +14,11 @@ fn run(src: &str) -> bool {
         return true;
     }
 
-    if let Err(panic) = context.run(log) {
+    let main_func = context.find_func("test", "main").unwrap();
+
+    let mut engine = Engine::new(context, log);
+
+    if let Err(panic) = engine.call_nice::<()>(main_func, &[]) {
         println!("--------------------------------");
         println!("{panic}");
         true
