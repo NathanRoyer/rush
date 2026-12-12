@@ -19,7 +19,7 @@ mod names;
 use engine::Expression;
 use names::Names;
 
-pub use builtin::{BuiltIn, Stores, Entry, ValueMap, StrIndex, VecIndex, MapIndex};
+pub use builtin::{BuiltIn, Stores, ValueMap, StrIndex, VecIndex, MapIndex};
 pub use parser::Error as ParsingError;
 pub use engine::Engine;
 

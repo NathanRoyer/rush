@@ -7,16 +7,18 @@ use super::*;
 pub fn println<const MODE: u8>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     if let [Value { built_in: BuiltIn::Str(i, _rc), .. }] = parameters.as_slice() {
         engine.log(MODE, &engine.stores.get_str(*i).unwrap());
+        engine.collect_value_vec(parameters);
         return Ok(Value::default());
     }
 
     let mut tmp = String::new();
 
-    for value in parameters {
-        dump(&mut tmp, engine, &value);
+    for value in parameters.iter() {
+        dump(&mut tmp, engine, value);
     }
 
     engine.log(MODE, &tmp);
+    engine.collect_value_vec(parameters);
 
     Ok(Value::default())
 }
@@ -28,6 +30,7 @@ pub fn dump_entry(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
 
     let mut repr = String::new();
     dump(&mut repr, engine, value);
+    engine.collect_value_vec(parameters);
     Ok(engine.stores.new_string(repr))
 }
 
@@ -55,12 +58,16 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
 
             *dst += "{ ";
             let map = stores.get_map(*i).unwrap();
+            let len = map.values.len();
 
-            for entry in &map.inner {
-                dump(dst, engine, &entry.key);
+            for i in 0..len {
+                dump(dst, engine, &map.keys[i]);
                 *dst += ": ";
-                dump(dst, engine, &entry.value);
-                *dst += ", ";
+                dump(dst, engine, &map.values[i]);
+
+                if i + 1 != len {
+                    *dst += ", ";
+                }
             }
 
             *dst += "}";
@@ -89,6 +96,7 @@ pub fn ordering<const O: i8>(engine: &mut Engine, parameters: Vec<Value>) -> Fun
     };
 
     let o = cmp(&engine, a, b) as i8;
+    engine.collect_value_vec(parameters);
     Ok(Value::from(BuiltIn::Bool(o == O)))
 }
 
@@ -98,23 +106,24 @@ pub fn different(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     };
 
     let result = cmp(&engine, a, b) != Ordering::Equal;
+    engine.collect_value_vec(parameters);
     Ok(Value::from(BuiltIn::Bool(result)))
 }
 
 pub fn map_find(engine: &Engine, map: MapIndex, index: &Value) -> Result<usize, usize> {
     let map = engine.stores.get_map(map).unwrap();
-    let entry_cmp = |a: &Entry| cmp(engine, &a.key, index);
+    let entry_cmp = |key: &Value| cmp(engine, &key, index);
 
     if map.sorted {
-        map.inner.binary_search_by(entry_cmp)
+        map.keys.binary_search_by(entry_cmp)
     } else {
-        for (i, entry) in map.inner.iter().enumerate() {
+        for (i, entry) in map.keys.iter().enumerate() {
             if let Ordering::Equal = entry_cmp(entry) {
                 return Ok(i);
             }
         }
 
-        Err(map.inner.len())
+        Err(map.values.len())
     }
 }
 
@@ -200,24 +209,28 @@ pub fn cmp(engine: &Engine, a: &Value, b: &Value) -> Ordering {
         return Ordering::Equal;
     };
 
-    let a = &stores.get_map(*a).unwrap().inner;
-    let b = &stores.get_map(*b).unwrap().inner;
-    let mut i = 0;
+    let a = &stores.get_map(*a).unwrap();
+    let b = &stores.get_map(*b).unwrap();
+    let len_order = usize::cmp(&a.values.len(), &b.values.len());
 
-    loop {
-        match (a.get(i), b.get(i)) {
-            (Some(a), Some(b)) => match cmp(engine, &a.key, &b.key) {
-                Ordering::Equal => match cmp(engine, &a.value, &b.value) {
-                    Ordering::Equal => i += 1,
-                    other => break other,
-                },
-                other => break other,
-            },
-            (Some(_), None) => break Ordering::Greater,
-            (None, Some(_)) => break Ordering::Less,
-            (None, None) => break Ordering::Equal,
+    if len_order != Ordering::Equal {
+        return len_order;
+    }
+
+    for i in 0..a.values.len() {
+        let (key_a, key_b) = (&a.keys[i], &b.keys[i]);
+        let (val_a, val_b) = (&a.values[i], &b.values[i]);
+
+        if cmp(engine, &key_a, &key_b) != Ordering::Equal {
+            return len_order;
+        }
+
+        if cmp(engine, &val_a, &val_b) != Ordering::Equal {
+            return len_order;
         }
     }
+
+    Ordering::Equal
 }
 
 fn first_class_map(this: &Value) -> bool {
@@ -246,22 +259,28 @@ pub fn get(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let index_i = map_find(engine, *i, index);
     let map = engine.stores.get_map(*i).unwrap();
 
-    match index_i {
-        Ok(i) => Ok(map.inner[i].value.clone()),
+    let result = match index_i {
+        Ok(i) => Ok(map.values[i].clone()),
         Err(_) if first_class_map(&this) => Ok(Value::default()),
         Err(_) => Err(Panic::new("no such field", [])),
-    }
+    };
+
+    engine.collect_value_vec(parameters);
+    result
 }
 
 pub fn set(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let Ok([this, index, new_value]) = <[Value; 3]>::try_from(parameters) else {
+    let Some([this, index, new_value]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
+
+    // should we collect `this`?
 
     if let BuiltIn::Vec(i, _rc) = &this.built_in {
         let vec = engine.stores.get_vec_mut(*i).unwrap();
 
         let Some(j) = index.built_in.as_usize() else {
+            engine.stores.collect(index);
             return Err(Panic::new("invalid vector index", []));
         };
 
@@ -272,30 +291,35 @@ pub fn set(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         return Ok(replace(slot, new_value));
     }
 
-    let BuiltIn::Map(i, _rc) = &this.built_in else {
+    let BuiltIn::Map(map_i, _rc) = &this.built_in else {
         return Err(Panic::new("unsupported value", []));
     };
 
-    let index_i = map_find(engine, *i, &index);
-    let map = engine.stores.get_map_mut(*i).unwrap();
+    let entry_i = map_find(engine, *map_i, &index);
+    let map = engine.stores.get_map_mut(*map_i).unwrap();
 
-    match index_i {
-        Ok(i) => Ok(replace(&mut map.inner[i].value, new_value)),
-        Err(i) if first_class_map(&this) => {
-            let entry = Entry {
-                key: index,
-                value: new_value,
-            };
-
-            map.inner.insert(i, entry);
+    match entry_i {
+        Ok(entry_i) => {
+            let slot = &mut map.values[entry_i];
+            let result = Ok(replace(slot, new_value));
+            engine.stores.collect(index);
+            result
+        },
+        Err(entry_i) if first_class_map(&this) => {
+            map.keys.insert(entry_i, index);
+            map.values.insert(entry_i, new_value);
             Ok(Value::default())
         },
-        Err(_) => Err(Panic::new("no such field", [])),
+        Err(_) => {
+            engine.stores.collect(index);
+            engine.stores.collect(new_value);
+            Err(Panic::new("no such field", []))
+        },
     }
 }
 
 pub fn push(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let Ok([this, new_value]) = <[Value; 2]>::try_from(parameters) else {
+    let Some([this, new_value]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -307,6 +331,7 @@ pub fn push(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let prev_len = vec.len();
     vec.push(new_value);
 
+    engine.stores.collect(this);
     Ok(Value::from(BuiltIn::Reg(prev_len)))
 }
 
@@ -323,6 +348,7 @@ pub fn len(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         _ => return Err(Panic::new("unsupported value", [])),
     };
 
+    engine.collect_value_vec(parameters);
     Ok(Value::from(BuiltIn::Reg(result)))
 }
 
@@ -345,6 +371,7 @@ pub fn has(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         _ => return Err(Panic::new("unsupported value", [])),
     };
 
+    engine.collect_value_vec(parameters);
     Ok(Value::from(BuiltIn::Bool(result)))
 }
 
@@ -357,26 +384,30 @@ pub fn nth<const KEY: bool>(engine: &mut Engine, parameters: Vec<Value>) -> Func
         return Err(Panic::new("unsupported value", []));
     };
 
-    let BuiltIn::Map(i, _rc) = &this.built_in else {
-        return Err(Panic::new("unsupported value", []));
+    let result = {
+        let BuiltIn::Map(i, _rc) = &this.built_in else {
+            return Err(Panic::new("unsupported value", []));
+        };
+
+        let map = engine.stores.get_map(*i).unwrap();
+
+        let value_vec = match KEY {
+            true => &map.keys,
+            false => &map.values,
+        };
+
+        value_vec.get(j).cloned().unwrap_or_default()
     };
 
-    let map = engine.stores.get_map(*i).unwrap();
-    let Some(entry) = &map.inner.get(j) else {
-        return Ok(Value::default());
-    };
-
-    match KEY {
-        true => Ok(entry.key.clone()),
-        false => Ok(entry.value.clone()),
-    }
+    engine.collect_value_vec(parameters);
+    Ok(result)
 }
 
 pub const T_F64: usize = 0;
 pub const T_REG: usize = 1;
 pub const T_INT: usize = 2;
 
-pub fn num_from<const T: usize>(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+pub fn num_from<const T: usize>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [value] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
@@ -418,6 +449,7 @@ pub fn num_from<const T: usize>(_engine: &mut Engine, parameters: Vec<Value>) ->
         _ => BuiltIn::None,
     };
 
+    engine.collect_value_vec(parameters);
     Ok(Value::from(built_in))
 }
 
@@ -446,6 +478,7 @@ pub fn find_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         None => BuiltIn::None,
     };
 
+    engine.collect_value_vec(parameters);
     Ok(Value::from(built_in))
 }
 
@@ -472,7 +505,9 @@ pub fn copy_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         return Ok(Value::from(BuiltIn::None));
     };
 
-    Ok(engine.stores.new_string(excerpt.into()))
+    let new_string = engine.stores.new_string(excerpt.into());
+    engine.collect_value_vec(parameters);
+    Ok(new_string)
 }
 
 pub fn cut_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
@@ -498,5 +533,6 @@ pub fn cut_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         string.drain(start..stop);
     };
 
+    engine.collect_value_vec(parameters);
     Ok(Value::default())
 }

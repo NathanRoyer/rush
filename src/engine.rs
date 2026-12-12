@@ -1,4 +1,4 @@
-use super::builtin::{BuiltIn, Stores, Entry, equal_test, map_find};
+use super::builtin::{BuiltIn, Stores, equal_test, map_find};
 use super::tokenizer::CodeStr;
 use alloc::string::String;
 use alloc::boxed::Box;
@@ -6,15 +6,14 @@ use litemap::LiteMap;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::mem::take;
-use alloc::vec;
 
 use super::{
     TypeIndex, FuncIndex, NameIndex, ConstIndex, TypeList, Context,
     FuncData, Value, FuncRes, Panic, TypeData, Logger,
 };
 
-pub type Fields = LiteMap<NameIndex, Expression>;
 pub type MatchArm = (Vec<Expression>, Expression);
+pub type Fields = LiteMap<NameIndex, Expression>;
 pub type Block = Vec<Statement>;
 pub type LocalIndex = usize;
 
@@ -46,11 +45,11 @@ pub enum Expression {
 
 #[derive(Clone, Debug)]
 pub enum StatementData {
-    For(Expression, Block),
     LocalPush(TypeList, Option<Expression>),
-    While(Expression, Block),
     Return(Option<Expression>),
     Break(Option<Expression>),
+    While(Expression, Block),
+    For(Expression, Block),
     Final(Expression),
     Eval(Expression),
     Continue,
@@ -103,6 +102,18 @@ impl Engine {
         }
     }
 
+    pub fn value_vec<I: IntoIterator<Item = Value>>(&mut self, src: I) -> Vec<Value> {
+        self.stores.value_vec(src)
+    }
+
+    pub fn collect_value_vec(&mut self, vec: Vec<Value>) {
+        self.stores.collect_value_vec(vec)
+    }
+
+    pub fn unpack<const N: usize>(&mut self, vec: Vec<Value>) -> Option<[Value; N]> {
+        self.stores.unpack(vec)
+    }
+
     pub fn log(&self, level: u8, message: &str) {
         let mut iter = self.call_stack.iter().rev();
         let mut name_index = None;
@@ -121,7 +132,7 @@ impl Engine {
         }
     }
 
-    pub fn call(&mut self, i: FuncIndex, parameters: Vec<Value>) -> FuncRes {
+    pub fn call(&mut self, i: FuncIndex, mut parameters: Vec<Value>) -> FuncRes {
         let ctx = self.context.clone();
         let mut func = &ctx.functions[i];
         let line_bck = self.line;
@@ -134,8 +145,9 @@ impl Engine {
         let ret = match &func.data {
             FuncData::Redirect(_) => unreachable!(/* handled earlier */),
             FuncData::Rush(body) => {
-                let backup = self.locals.drain(..).collect();
-                let mut param_iter = parameters.into_iter();
+                let mut backup = self.value_vec([]);
+                backup.extend(self.locals.drain(..));
+                let mut param_iter = parameters.drain(..);
 
                 let msg = "value did not pass return type check";
 
@@ -148,6 +160,8 @@ impl Engine {
 
                 let _extra: Vec<_> = param_iter.collect();
                 let panic = |msg| Err(Panic::new(msg, []));
+
+                self.collect_value_vec(parameters);
 
                 let ret = match self.run_block(body) {
                     Ok(ret) => Ok(ret),
@@ -210,7 +224,7 @@ impl Engine {
                     loop {
                         let this = iter_val.clone();
                         let method = self.context.names.next;
-                        let item = self.method(this, method, vec![])?;
+                        let item = self.method(this, method, [])?;
 
                         if let BuiltIn::None = item.built_in {
                             break;
@@ -309,17 +323,17 @@ impl Engine {
             },
             Expression::Method(subject, name, parameters) => {
                 let this = self.eval(subject)?;
-                let mut out_param = Vec::new();
+                let mut out_param = self.value_vec([]);
 
                 for expr in parameters {
                     out_param.push(self.eval(expr)?);
                 }
 
-                self.method(this, *name, out_param)?
+                self.method_vec(this, *name, out_param)?
             },
             Expression::FnCall(expr, parameters) => {
                 let func = self.eval(expr)?;
-                let mut out_param = Vec::new();
+                let mut out_param = self.value_vec([]);
 
                 let BuiltIn::Func(func_i) = func.built_in else {
                     return Panic::new("not a function", []).as_exit();
@@ -334,12 +348,12 @@ impl Engine {
             Expression::Index(subject, index) => {
                 let this = self.eval(subject)?;
                 let index = self.eval(index)?;
-                self.method(this, self.context.names.get, vec![index])?
+                self.method(this, self.context.names.get, [index])?
             },
             Expression::Field(subject, name) => {
                 let this = self.eval(subject)?;
                 let index = Value::from(BuiltIn::Name(*name));
-                self.method(this, self.context.names.get, vec![index])?
+                self.method(this, self.context.names.get, [index])?
             },
             Expression::If(checks, fallback) => {
                 let mut ret = None;
@@ -367,7 +381,7 @@ impl Engine {
                 }
             },
             Expression::Array(items) => {
-                let mut out = Vec::new();
+                let mut out = self.value_vec([]);
 
                 for expr in items {
                     out.push(self.eval(expr)?);
@@ -379,8 +393,10 @@ impl Engine {
                 let ctx = self.context.clone();
                 let handle = &ctx.types[*type_index];
                 let mut remaining = fields.len();
-                let mut entries = Vec::new();
                 let none = Expression::None;
+
+                let mut keys = self.value_vec([]);
+                let mut values = self.value_vec([]);
 
                 let TypeData::Struct(field_defs) = &handle.data else {
                     return Panic::new("not a struct", []).as_exit();
@@ -394,19 +410,15 @@ impl Engine {
                     let value = self.eval(maybe_expr.unwrap_or(&none))?;
                     let value = self.type_check(value, &field.spec, msg)?;
 
-                    let entry = Entry {
-                        key: Value::from(BuiltIn::Name(field.name)),
-                        value,
-                    };
-
-                    entries.push(entry);
+                    keys.push(Value::from(BuiltIn::Name(field.name)));
+                    values.push(value);
                 }
 
                 if remaining > 0 {
                     return Panic::new("unexpected field(s)", []).as_exit();
                 }
 
-                let mut value = self.stores.new_map(entries, false);
+                let mut value = self.stores.new_map(keys, values, false);
                 value.type_index = *type_index;
                 value
             },
@@ -417,7 +429,7 @@ impl Engine {
                     string += &part.prefix;
 
                     let this = self.locals[part.local].clone();
-                    let ret = self.method(this, self.context.names.dump, vec![])?;
+                    let ret = self.method(this, self.context.names.dump, [])?;
 
                     let BuiltIn::Str(i, _rc) = ret.built_in else {
                         let msg = "dump method returned non-string";
@@ -462,7 +474,7 @@ impl Engine {
             let old_value = take(&mut self.locals[*i]);
 
             if let Some(operation) = operation {
-                new_value = self.method(old_value, operation, vec![new_value])?;
+                new_value = self.method(old_value, operation, [new_value])?;
             } else {
                 self.stores.collect(old_value);
             }
@@ -483,18 +495,21 @@ impl Engine {
         let this = self.eval(subject)?;
 
         if let Some(operation) = operation {
-            let parameters = vec![index.clone()];
-            let old_value = self.method(this.clone(), self.context.names.get, parameters)?;
-            new_value = self.method(old_value, operation, vec![new_value])?;
+            let old_value = self.method(this.clone(), self.context.names.get, [index.clone()])?;
+            new_value = self.method(old_value, operation, [new_value])?;
         }
 
-        let parameters = vec![index, new_value];
-        let _ret = self.method(this, self.context.names.set, parameters)?;
+        let _ret = self.method(this, self.context.names.set, [index, new_value])?;
 
         Ok(())
     }
 
-    fn method(&mut self, this: Value, name: NameIndex, mut parameters: Vec<Value>) -> FuncRes {
+    fn method<I: IntoIterator<Item = Value>>(&mut self, this: Value, name: NameIndex, src: I) -> FuncRes {
+        let parameters = self.value_vec(src);
+        self.method_vec(this, name, parameters)
+    }
+
+    fn method_vec(&mut self, this: Value, name: NameIndex, mut parameters: Vec<Value>) -> FuncRes {
         parameters.insert(0, this.clone());
 
         let bg_type_index = this.built_in.type_index();
@@ -521,7 +536,8 @@ impl Engine {
         };
 
         let ctx = self.context.clone();
-        let mut entries = Vec::new();
+        let mut keys = self.value_vec([]);
+        let mut values = self.value_vec([]);
 
         for index in spec {
             let type_info = &ctx.types[*index];
@@ -539,26 +555,23 @@ impl Engine {
                 };
 
                 let map = self.stores.get_map(*map_i).unwrap();
-                let entry_value = map.inner[entry_i].value.clone();
+                let entry_value = map.values[entry_i].clone();
 
                 let Ok(value) = self.type_check(entry_value, spec, panic_msg) else {
                     break;
                 };
 
-                let entry = Entry {
-                    key,
-                    value,
-                };
-
-                entries.push(entry);
+                keys.push(key);
+                values.push(value);
             }
 
-            if entries.len() != fields.len() {
-                entries.clear();
+            if values.len() != fields.len() {
+                keys.clear();
+                values.clear();
                 continue;
             }
 
-            let mut map = self.stores.new_map(entries, false);
+            let mut map = self.stores.new_map(keys, values, false);
             map.type_index = *index;
             return Some(map);
         }
@@ -588,18 +601,19 @@ impl Engine {
         }
 
         let ctx = self.context.clone();
+        let from = &ctx.names.from;
 
         for index in spec {
-            let from = &self.context.names.from;
             let handle = &ctx.types[*index];
 
             if let TypeData::Trait(_) = &handle.data {
                 let a = ctx.is_trait_fellow(value.type_index, *index);
                 let b = ctx.is_trait_fellow(inner_type_index, *index);
 
-                match a || b {
-                    true => return Ok(value),
-                    false => continue,
+                match (a, b) {
+                    (true, _) => return Ok(value),
+                    (_, true) => return Ok(Value::from(value.built_in)),
+                    (false, false) => continue,
                 }
             }
 
@@ -614,7 +628,8 @@ impl Engine {
                 continue;
             };
 
-            let ret = self.call(*func_i, vec![value.clone()])?;
+            let parameters = self.value_vec([value.clone()]);
+            let ret = self.call(*func_i, parameters)?;
 
             if ret.type_index == super::VOID_TYPE {
                 continue;
@@ -631,7 +646,8 @@ impl Engine {
         }
 
         let to_value = |i: &TypeIndex| Value::from(BuiltIn::Type(*i));
-        let failed = spec.iter().map(to_value).collect();
+        let failed_iter = spec.iter().map(to_value);
+        let failed = self.value_vec(failed_iter);
         let failed = self.stores.new_vec(failed);
         Err(Panic::new(panic_msg, [value, failed]))
     }

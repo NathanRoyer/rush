@@ -5,7 +5,7 @@ use super::*;
 pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     use BuiltIn::*;
 
-    let [a, b] = parameters.as_slice() else {
+    let Some([a, b]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -18,6 +18,8 @@ pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
 
         return Ok(Value::from(result.unwrap_or_default()));
     }
+
+    // todo: collect parameters
 
     match (&a.built_in, &b.built_in) {
         (Str(a, _rc1), Str(b, _rc2)) => {
@@ -35,8 +37,8 @@ pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     }
 }
 
-pub fn subtract(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [a, b] = parameters.as_slice() else {
+pub fn subtract(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([a, b]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -53,8 +55,8 @@ pub fn subtract(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(result.unwrap_or_default()))
 }
 
-pub fn multiply(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [a, b] = parameters.as_slice() else {
+pub fn multiply(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([a, b]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -71,8 +73,8 @@ pub fn multiply(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(result.unwrap_or_default()))
 }
 
-pub fn divide(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [a, b] = parameters.as_slice() else {
+pub fn divide(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([a, b]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -89,8 +91,8 @@ pub fn divide(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(result.unwrap_or_default()))
 }
 
-pub fn clamp(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [this, min, max] = parameters.as_slice() else {
+pub fn clamp(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([this, min, max]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -117,8 +119,8 @@ pub fn clamp(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(result))
 }
 
-pub fn abs(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [this] = parameters.as_slice() else {
+pub fn abs(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([this]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -136,8 +138,8 @@ pub const OP_FLOOR: usize = 1;
 pub const OP_CEIL: usize = 2;
 pub const OP_FRACT: usize = 3;
 
-pub fn f64_op<const OP: usize>(_engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [this] = parameters.as_slice() else {
+pub fn f64_op<const OP: usize>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([this]) = engine.unpack(parameters) else {
         return Err(Panic::new("bad parameters", []));
     };
 

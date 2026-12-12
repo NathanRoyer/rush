@@ -4,6 +4,8 @@ use alloc::vec::Vec;
 use core::fmt;
 use super::*;
 
+const MAX_COLLECTED_VEC_CAP: usize = 16;
+
 pub type RefCount = Arc<()>;
 pub struct RefIndex<T>(usize, PhantomData<T>);
 
@@ -24,15 +26,10 @@ pub struct ValueVec {
     ref_count: RefCount,
 }
 
-/// Key-Value pair from a [`ValueMap`]
-pub struct Entry {
-    pub key: Value,
-    pub value: Value,
-}
-
 /// Internal map object
 pub struct ValueMap {
-    pub inner: Vec<Entry>,
+    pub keys: Vec<Value>,
+    pub values: Vec<Value>,
     pub sorted: bool,
     ref_count: RefCount,
 }
@@ -110,6 +107,7 @@ pub struct Stores {
     str_store: Store<RushStr>,
     vec_store: Store<ValueVec>,
     map_store: Store<ValueMap>,
+    vectors: Vec<Vec<Value>>,
 }
 
 impl Stores {
@@ -165,17 +163,48 @@ impl Stores {
         Value::from(BuiltIn::Vec(i, ref_count))
     }
 
-    pub fn new_map(&mut self, inner: Vec<Entry>, sorted: bool) -> Value {
+    pub fn new_map(&mut self, keys: Vec<Value>, values: Vec<Value>, sorted: bool) -> Value {
         let ref_count = RefCount::new(());
 
         let map = ValueMap {
-            inner,
+            keys,
+            values,
             sorted,
             ref_count: ref_count.clone(),
         };
 
         let i = self.map_store.place(map);
         Value::from(BuiltIn::Map(i, ref_count))
+    }
+
+    pub fn value_vec<I: IntoIterator<Item = Value>>(&mut self, src: I) -> Vec<Value> {
+        let mut vec = self.vectors.pop().unwrap_or_default();
+        vec.extend(src);
+        vec
+    }
+
+    pub fn collect_value_vec(&mut self, mut vec: Vec<Value>) {
+        for value in vec.drain(..) {
+            self.collect(value);
+        }
+
+        if vec.capacity() < MAX_COLLECTED_VEC_CAP {
+            self.vectors.push(vec);
+        }
+    }
+
+    pub fn unpack<const N: usize>(&mut self, mut vec: Vec<Value>) -> Option<[Value; N]> {
+        use core::array::from_fn;
+
+        if vec.len() != N {
+            self.collect_value_vec(vec);
+            return None;
+        }
+
+        let mut iter = vec.drain(..);
+        let array = from_fn(move |_| iter.next().unwrap());
+        self.collect_value_vec(vec);
+        Some(array)
     }
 
     pub fn collect(&mut self, value: Value) {
@@ -189,12 +218,17 @@ impl Stores {
             },
             Vec(RefIndex(index, _pd), rc) => {
                 if Arc::strong_count(&rc) == 2 {
-                    self.vec_store.slots[index].take();
+                    let slot = &mut self.vec_store.slots[index];
+                    let vec = slot.take().unwrap().inner;
+                    self.collect_value_vec(vec);
                 }
             },
             Map(RefIndex(index, _pd), rc) => {
                 if Arc::strong_count(&rc) == 2 {
-                    self.map_store.slots[index].take();
+                    let slot = &mut self.map_store.slots[index];
+                    let map = slot.take().unwrap();
+                    self.collect_value_vec(map.keys);
+                    self.collect_value_vec(map.values);
                 }
             },
             _other => (),

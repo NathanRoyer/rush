@@ -4,7 +4,7 @@ use core::cmp::Ordering;
 use core::fmt::Write;
 use alloc::sync::Arc;
 
-pub use store::{Stores, Entry, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
+pub use store::{Stores, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::{dump, map_find};
 
 use util::{println, dump_entry, get, set, ordering, different};
