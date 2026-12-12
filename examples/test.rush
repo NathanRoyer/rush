@@ -27,10 +27,13 @@ fn alter_and_sum(map: Test) -> int {
 }
 
 fn main() {
-    let test = Test {
+    let unconstrained = Map {
         a: 5,
         b: 9,
     };
+
+    /* STRUCT CASTING */
+    let test: Test = unconstrained;
 
     /* FN CALL */
     let sum = alter_and_sum(test);
@@ -55,9 +58,14 @@ fn main() {
         info("for: {i}");
     }
 
-    /* FOR + MAP ENTRIES */
+    /* FOR + STRUCT FIELDS */
     for struct_member in test.iter() {
-        info("in map: {struct_member}");
+        info("in struct: {struct_member}");
+    }
+
+    /* FOR + MAP ENTRIES */
+    for entry in unconstrained.iter() {
+        info("in map: {entry}");
     }
 
     /* FOR + VEC ENTRIES */

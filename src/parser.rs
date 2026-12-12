@@ -1,4 +1,5 @@
 use super::tokenizer::{Token, TokenData, CodeStr, DynPart};
+use super::builtin::BuiltInType;
 
 use super::engine::{
     LocalIndex, Statement, StatementData, Expression, MatchArm
@@ -952,23 +953,28 @@ impl Parser {
                             }
                         }
 
-                        let TypeData::Struct(field_defs) = &self.context.types[index].data else {
-                            return self.error("type is not a struct");
-                        };
-
                         let names = &self.context.names;
                         let mut fields = fields.into_tuple_vec();
                         fields.sort_by_key(|(name_i, _)| &names[*name_i]);
 
-                        let reference = field_defs.iter().map(|(k, _)| k);
-                        let encountered = fields.iter().map(|(k, _)| k);
+                        if index != (BuiltInType::Map as usize) {
+                            let TypeData::Struct(field_defs) = &self.context.types[index].data else {
+                                return self.error("type is not a struct");
+                            };
 
-                        if Iterator::ne(reference, encountered) {
-                            return self.error("fields differ from struct declaration");
+                            let reference = field_defs.iter().map(|(k, _)| k);
+                            let encountered = fields.iter().map(|(k, _)| k);
+
+                            if Iterator::ne(reference, encountered) {
+                                return self.error("fields differ from struct declaration");
+                            }
+
+                            let field_exprs = fields.into_iter().map(|(_, e)| e).collect();
+                            expr = Expression::Struct(index, field_exprs);
+                        } else {
+                            expr = Expression::Map(fields);
                         }
 
-                        let field_exprs = fields.into_iter().map(|(_, e)| e).collect();
-                        expr = Expression::Struct(index, field_exprs);
                         continue;
                     },
                     Some(Token::Bracketed(tokens)) => {

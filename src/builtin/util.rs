@@ -133,8 +133,8 @@ pub fn map_find(engine: &Engine, map: MapIndex, index: &Value) -> Result<usize, 
     }
 }
 
-pub fn cmp(engine: &Engine, a: &Value, b: &Value) -> Ordering {
-    let (a, b) = (&a.built_in, &b.built_in);
+pub fn cmp(engine: &Engine, a_val: &Value, b_val: &Value) -> Ordering {
+    let (a, b) = (&a_val.built_in, &b_val.built_in);
     let stores = &engine.stores;
 
     // is this a pair of numbers?
@@ -214,6 +214,12 @@ pub fn cmp(engine: &Engine, a: &Value, b: &Value) -> Ordering {
         engine.log(1, &format!("internal cmp error: {:?} & {:?}", a, b));
         return Ordering::Equal;
     };
+
+    let type_order = TypeIndex::cmp(&a_val.type_index, &b_val.type_index);
+
+    if type_order != Ordering::Equal {
+        return type_order;
+    }
 
     let a = &stores.get_map(*a).unwrap();
     let b = &stores.get_map(*b).unwrap();

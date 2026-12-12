@@ -26,6 +26,7 @@ pub enum Expression {
     Match(Box<Expression>, Vec<MatchArm>),
     Field(Box<Expression>, NameIndex),
     Struct(TypeIndex, Vec<Expression>),
+    Map(Vec<(NameIndex, Expression)>),
     ConstStr(CodeStr<LocalIndex>),
     Array(Vec<Expression>),
     Const(ConstIndex),
@@ -415,6 +416,17 @@ impl Engine {
                 let mut value = self.stores.new_map(keys, values, true);
                 value.type_index = *type_index;
                 value
+            },
+            Expression::Map(fields) => {
+                let mut keys = self.value_vec([]);
+                let mut values = self.value_vec([]);
+
+                for (name, expr) in fields {
+                    keys.push(Value::from(BuiltIn::Name(*name)));
+                    values.push(self.eval(expr)?);
+                }
+
+                self.stores.new_map(keys, values, true)
             },
             Expression::ConstStr(data) => {
                 let mut string = String::with_capacity(data.lit_end.len());
