@@ -44,14 +44,18 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
         BuiltIn::Float(inner) => _ = write!(dst, "{inner}"),
         BuiltIn::Str(i, _rc) => *dst += stores.get_str(*i).unwrap(),
         BuiltIn::Vec(i, _rc) => {
+            let vec = stores.get_vec(*i).unwrap();
             *dst += "[ ";
 
-            for item in stores.get_vec(*i).unwrap() {
-                dump(dst, engine, item);
-                *dst += ", ";
+            for i in 0..vec.len() {
+                dump(dst, engine, &vec[i]);
+
+                if i + 1 != vec.len() {
+                    *dst += ", ";
+                }
             }
 
-            *dst += "]";
+            *dst += " ]";
         },
         BuiltIn::Map(i, _rc) => {
             if value.type_index != value.built_in.type_index() {
@@ -76,7 +80,7 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
                 }
             }
 
-            *dst += "}";
+            *dst += " }";
         },
         BuiltIn::Type(i) => {
             *dst += "<";

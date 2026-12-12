@@ -70,6 +70,7 @@ fn main() {
 
     /* FOR + VEC ENTRIES */
     let vec = ["one", "two", "three"];
+    info("vec: {vec}");
 
     for key in vec.iter() {
         info("in vec: {key}");
