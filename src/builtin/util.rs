@@ -124,18 +124,7 @@ pub fn different(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
 pub fn map_find(engine: &Engine, map: MapIndex, index: &Value) -> Result<usize, usize> {
     let map = engine.stores.get_map(map).unwrap();
     let entry_cmp = |key: &Value| cmp(engine, &key, index);
-
-    if map.sorted {
-        map.keys.binary_search_by(entry_cmp)
-    } else {
-        for (i, entry) in map.keys.iter().enumerate() {
-            if let Ordering::Equal = entry_cmp(entry) {
-                return Ok(i);
-            }
-        }
-
-        Err(map.values.len())
-    }
+    map.keys.binary_search_by(entry_cmp)
 }
 
 pub fn cmp(engine: &Engine, a_val: &Value, b_val: &Value) -> Ordering {

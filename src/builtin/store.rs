@@ -33,7 +33,6 @@ pub struct ValueVec {
 pub struct ValueMap {
     pub keys: Vec<Value>,
     pub values: Vec<Value>,
-    pub sorted: bool,
     ref_count: RefCount,
 }
 
@@ -167,13 +166,12 @@ impl Stores {
         Value::from(BuiltIn::Vec(i, ref_count))
     }
 
-    pub fn new_map(&mut self, keys: Vec<Value>, values: Vec<Value>, sorted: bool) -> Value {
+    pub fn new_map(&mut self, keys: Vec<Value>, values: Vec<Value>) -> Value {
         let ref_count = RefCount::new(());
 
         let map = ValueMap {
             keys,
             values,
-            sorted,
             ref_count: ref_count.clone(),
         };
 

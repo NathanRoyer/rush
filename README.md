@@ -6,7 +6,7 @@ Rush is a programming language with the following features:
 - most of the syntax imitates rust
 - in function calls, primitives are passed by value and the rest is passed by reference
 - let bindings, function arguments and struct fields can be type-restricted (somewhat strong typing)
-- only dependency is `litemap` (and `alloc`), works in no_std
+- only dependency is `litemap` (and `alloc`) and it works in no_std
 
 The language doesn't have a specification or reference at the moment.
 

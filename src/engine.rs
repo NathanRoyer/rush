@@ -447,7 +447,7 @@ impl Engine {
                     values.push(value);
                 }
 
-                let mut value = self.stores.new_map(keys, values, true);
+                let mut value = self.stores.new_map(keys, values);
                 value.type_index = *type_index;
                 value
             },
@@ -460,7 +460,7 @@ impl Engine {
                     values.push(self.eval(expr)?);
                 }
 
-                self.stores.new_map(keys, values, true)
+                self.stores.new_map(keys, values)
             },
             Expression::ConstStr(data) => {
                 let mut string = self.stores.string();
@@ -613,11 +613,13 @@ impl Engine {
                 continue;
             }
 
-            let mut map = self.stores.new_map(keys, values, true);
+            let mut map = self.stores.new_map(keys, values);
             map.type_index = *index;
             return Some(map);
         }
 
+        self.collect_value_vec(keys);
+        self.collect_value_vec(values);
         None
     }
 
