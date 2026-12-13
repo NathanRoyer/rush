@@ -28,9 +28,9 @@ fn less(self: any, other: any) -> bool;
 fn type_of(self: any) -> type_ref;
 fn dump(self: any) -> Str;
 
-fn int_from(self: any) -> any;
-fn reg_from(self: any) -> any;
-fn f64_from(self: any) -> any;
+fn int_from(self: any) -> int | void;
+fn reg_from(self: any) -> reg | void;
+fn f64_from(self: any) -> f64 | void;
 
 fn negate(self: any) -> any {
     0 - self

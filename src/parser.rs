@@ -942,7 +942,7 @@ impl Parser {
                                     }
                                 },
                                 Some(Token::Colon) => match self.parse_expr(&mut iter)? {
-                                    (field_expr, Some(Token::Comma)) => field_expr,
+                                    (field_expr, Some(Token::Comma) | None) => field_expr,
                                     _other => return self.error("expected ','"),
                                 },
                                 _ => return self.error("expected ':' or ','"),
