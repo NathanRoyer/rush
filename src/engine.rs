@@ -540,7 +540,8 @@ impl Engine {
             new_value = self.method(old_value, operation, [new_value])?;
         }
 
-        let _ret = self.method(this, self.context.names.set, [index, new_value])?;
+        let old_value = self.method(this, self.context.names.set, [index, new_value])?;
+        self.stores.collect(old_value);
 
         Ok(())
     }
