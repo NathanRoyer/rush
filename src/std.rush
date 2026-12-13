@@ -25,6 +25,7 @@ fn different(self: any, other: any) -> bool;
 fn greater(self: any, other: any) -> bool;
 fn equal(self: any, other: any) -> bool;
 fn less(self: any, other: any) -> bool;
+fn type_of(self: any) -> type_ref;
 fn dump(self: any) -> Str;
 
 fn int_from(self: any) -> any;
@@ -119,6 +120,13 @@ impl Str {
     fn cut(self, start: reg, stop: reg);
     fn add(self, other: Str) -> Str;
     fn len(self) -> reg;
+
+    fn from(thing: any) -> Str | void {
+        match type_of(thing) {
+            name => dump(name),
+            _ => NONE,
+        }
+    }
 
     fn split_once(self, other: Str) -> Str | void {
         let offset = self.find(other)?;

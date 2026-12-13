@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 pub use store::{Stores, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::{dump, map_find};
 
-use util::{println, dump_entry, get, set, ordering, different};
+use util::{type_of, println, dump_entry, get, set, ordering, different};
 use util::{push, len, has, nth, find_str, copy_str, cut_str};
 use math::{add, subtract, multiply, divide, clamp, abs};
 
@@ -66,6 +66,7 @@ pub fn init(ctx: &mut Context) {
     ctx.built_in_funcs.insert("different", different);
     ctx.built_in_funcs.insert("subtract", subtract);
     ctx.built_in_funcs.insert("multiply", multiply);
+    ctx.built_in_funcs.insert("type_of", type_of);
     ctx.built_in_funcs.insert("dump", dump_entry);
     ctx.built_in_funcs.insert("divide", divide);
     ctx.built_in_funcs.insert("clamp", clamp);

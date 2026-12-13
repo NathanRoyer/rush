@@ -181,7 +181,7 @@ impl Engine {
                 backup.extend(self.locals.drain(..));
                 let mut param_iter = parameters.drain(..);
 
-                let msg = "value did not pass return type check";
+                let msg = "value did not pass parameter type check";
 
                 for (_name, spec) in &func.parameters {
                     let value = param_iter.next();
@@ -190,7 +190,7 @@ impl Engine {
                     self.locals.push(value);
                 }
 
-                let _extra: Vec<_> = param_iter.collect();
+                let _extra = param_iter.drain(..);
                 let panic = |msg| Err(Panic::new(msg, []));
 
                 self.collect_value_vec(parameters);

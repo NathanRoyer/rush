@@ -8,6 +8,8 @@ Rush is a programming language with the following features:
 - let bindings, function arguments and struct fields can be type-restricted (somewhat strong typing)
 - only dependency is `litemap` (and `alloc`) and it works in no_std
 
+It was designed for plugin systems.
+
 The language doesn't have a specification or reference at the moment.
 
 Take a look at `examples/test.rush` or `src/std.rush` to see more rush code.

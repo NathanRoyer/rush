@@ -4,6 +4,17 @@ use alloc::vec::Vec;
 use alloc::format;
 use super::*;
 
+pub fn type_of(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let [value] = parameters.as_slice() else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let built_in = BuiltIn::Type(value.type_index);
+    engine.collect_value_vec(parameters);
+
+    Ok(built_in.into())
+}
+
 pub fn println<const MODE: u8>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     if let [Value { built_in: BuiltIn::Str(i, _rc), .. }] = parameters.as_slice() {
         engine.log(MODE, &engine.stores.get_str(*i).unwrap());
