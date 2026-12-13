@@ -136,6 +136,10 @@ impl Engine {
         self.stores.unpack(vec)
     }
 
+    pub fn collect_forgotten(&mut self) -> String {
+        self.stores.collect_forgotten(&self.context)
+    }
+
     pub fn log(&self, level: u8, message: &str) {
         let mut iter = self.call_stack.iter().rev();
         let mut name_index = None;
@@ -190,7 +194,7 @@ impl Engine {
                     self.locals.push(value);
                 }
 
-                let _extra = param_iter.drain(..);
+                let _extra = param_iter.count();
                 let panic = |msg| Err(Panic::new(msg, []));
 
                 self.collect_value_vec(parameters);
@@ -203,6 +207,8 @@ impl Engine {
                     Err(BlockExit::Continue) => panic("unexpected 'continue'"),
                 };
 
+                let parameters = take(&mut self.locals);
+                self.stores.collect_value_vec(parameters);
                 self.locals = backup;
 
                 ret
@@ -265,7 +271,8 @@ impl Engine {
 
                         self.locals.push(item);
                         let exit = self.run_block(body);
-                        self.locals.pop();
+                        let item = self.locals.pop().unwrap();
+                        self.stores.collect(item);
 
                         match exit {
                             Ok(_value) => (),
@@ -274,12 +281,16 @@ impl Engine {
                             Err(ret) => break 'outer Err(ret),
                         }
                     }
+
+                    self.stores.collect(iter_val);
                 },
                 StatementData::While(cond_expr, body) => loop {
                     let condition = self.eval(cond_expr)?;
-                    if let BuiltIn::Bool(false) = condition.built_in {
+                    if let BuiltIn::Bool(false) = &condition.built_in {
                         break;
                     }
+
+                    self.stores.collect(condition);
 
                     match self.run_block(body) {
                         Ok(_value) => (),
@@ -309,7 +320,7 @@ impl Engine {
 
                     break Err(BlockExit::Break(value));
                 },
-                StatementData::Continue => return Err(BlockExit::Continue),
+                StatementData::Continue => break Err(BlockExit::Continue),
             }
         };
 
@@ -470,14 +481,15 @@ impl Engine {
                     string += &part.prefix;
 
                     let this = self.locals[part.local].clone();
-                    let ret = self.method(this, self.context.names.dump, [])?;
+                    let tmp = self.method(this, self.context.names.dump, [])?;
 
-                    let BuiltIn::Str(i, _rc) = ret.built_in else {
+                    let BuiltIn::Str(i, _rc) = &tmp.built_in else {
                         let msg = "dump method returned non-string";
                         return Panic::new(msg, []).as_exit();
                     };
 
-                    string += self.stores.get_str(i).unwrap();
+                    string += self.stores.get_str(*i).unwrap();
+                    self.stores.collect(tmp);
                 }
 
                 string += &data.lit_end;

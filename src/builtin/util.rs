@@ -25,7 +25,7 @@ pub fn println<const MODE: u8>(engine: &mut Engine, parameters: Vec<Value>) -> F
     let mut tmp = engine.stores.string();
 
     for value in parameters.iter() {
-        dump(&mut tmp, engine, value);
+        dump(&mut tmp, &engine.stores, &engine.context, value);
     }
 
     engine.log(MODE, &tmp);
@@ -41,13 +41,12 @@ pub fn dump_entry(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     };
 
     let mut repr = engine.stores.string();
-    dump(&mut repr, engine, value);
+    dump(&mut repr, &engine.stores, &engine.context, value);
     engine.collect_value_vec(parameters);
     Ok(engine.stores.new_string(repr))
 }
 
-pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
-    let stores = &engine.stores;
+pub fn dump(dst: &mut String, stores: &Stores, context: &Context, value: &Value) {
     match &value.built_in {
         BuiltIn::None => *dst += "<none>",
         BuiltIn::Int(inner) => _ = write!(dst, "{inner}"),
@@ -60,7 +59,7 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
             *dst += "[ ";
 
             for i in 0..vec.len() {
-                dump(dst, engine, &vec[i]);
+                dump(dst, stores, context, &vec[i]);
 
                 if i + 1 != vec.len() {
                     *dst += ", ";
@@ -71,10 +70,10 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
         },
         BuiltIn::Map(i, _rc) => {
             if value.type_index != value.built_in.type_index() {
-                let type_info = &engine.context.types[value.type_index];
+                let type_info = &context.types[value.type_index];
                 let path = &type_info.canonical_path;
                 let name = path.last().expect("no struct name?");
-                *dst += &engine.context.names[*name];
+                *dst += &context.names[*name];
                 *dst += " ";
             }
 
@@ -83,9 +82,9 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
             let len = map.values.len();
 
             for i in 0..len {
-                dump(dst, engine, &map.keys[i]);
+                dump(dst, stores, context, &map.keys[i]);
                 *dst += ": ";
-                dump(dst, engine, &map.values[i]);
+                dump(dst, stores, context, &map.values[i]);
 
                 if i + 1 != len {
                     *dst += ", ";
@@ -96,19 +95,17 @@ pub fn dump(dst: &mut String, engine: &Engine, value: &Value) {
         },
         BuiltIn::Type(i) => {
             *dst += "<";
-            let ctx = &engine.context;
-            let path = &ctx.types[*i].canonical_path;
-            ctx.stringify_path(path, dst);
+            let path = &context.types[*i].canonical_path;
+            context.stringify_path(path, dst);
             *dst += ">";
         },
         BuiltIn::Func(i) => {
             *dst += "<";
-            let ctx = &engine.context;
-            let path = &ctx.functions[*i].canonical_path;
-            ctx.stringify_path(path, dst);
+            let path = &context.functions[*i].canonical_path;
+            context.stringify_path(path, dst);
             *dst += ">";
         },
-        BuiltIn::Name(i) => *dst += &engine.context.names[*i],
+        BuiltIn::Name(i) => *dst += &context.names[*i],
     }
 }
 

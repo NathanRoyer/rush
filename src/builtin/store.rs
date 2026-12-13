@@ -58,6 +58,16 @@ impl GetRefCount for ValueMap {
     }
 }
 
+fn collect_slot<T: GetRefCount, F: Fn(RefIndex<T>, RefCount) -> BuiltIn>(slot: &Option<T>, i: usize, new: F) -> Option<Value> {
+    let item = slot.as_ref()?;
+    let ref_count = item.ref_count();
+
+    match Arc::strong_count(ref_count) {
+        1 => Some(new(RefIndex(i, PhantomData), ref_count.clone()).into()),
+        _ => None,
+    }
+}
+
 struct Store<T: GetRefCount> {
     slots: Vec<Option<T>>,
 }
@@ -87,19 +97,7 @@ impl<T: GetRefCount> Store<T> {
         }
 
         self.slots[i] = Some(value);
-        RefIndex::<T>(i, PhantomData)
-    }
-
-    fn garbage_collect(&mut self) {
-        for maybe_item in self.slots.iter_mut() {
-            let Some(item) = maybe_item.as_ref() else {
-                continue;
-            };
-
-            if Arc::strong_count(item.ref_count()) == 1 {
-                *maybe_item = None;
-            }
-        }
+        RefIndex(i, PhantomData)
     }
 }
 
@@ -251,10 +249,46 @@ impl Stores {
         }
     }
 
-    pub fn garbage_collect(&mut self) {
-        self.str_store.garbage_collect();
-        self.vec_store.garbage_collect();
-        self.map_store.garbage_collect();
+    pub fn collect_forgotten(&mut self, context: &Context) -> String {
+        let mut report = String::new();
+
+        for i in 0..self.str_store.slots.len() {
+            let slot = &mut self.str_store.slots[i];
+
+            if let Some(value) = collect_slot(slot, i, BuiltIn::Str) {
+                report += "str: ";
+                dump(&mut report, self, context, &value);
+                report += "\n";
+                self.collect(value);
+                assert!(self.str_store.slots[i].is_none());
+            }
+        }
+
+        for i in 0..self.vec_store.slots.len() {
+            let slot = &mut self.vec_store.slots[i];
+
+            if let Some(value) = collect_slot(slot, i, BuiltIn::Vec) {
+                report += "vec: ";
+                dump(&mut report, self, context, &value);
+                report += "\n";
+                self.collect(value);
+                assert!(self.vec_store.slots[i].is_none());
+            }
+        }
+
+        for i in 0..self.map_store.slots.len() {
+            let slot = &mut self.map_store.slots[i];
+
+            if let Some(value) = collect_slot(slot, i, BuiltIn::Map) {
+                report += "map: ";
+                dump(&mut report, self, context, &value);
+                report += "\n";
+                self.collect(value);
+                assert!(self.map_store.slots[i].is_none());
+            }
+        }
+
+        report
     }
 }
 

@@ -21,10 +21,16 @@ fn run(src: &str) -> bool {
     if let Err(panic) = engine.call_nice::<()>(main_func, &[]) {
         println!("--------------------------------");
         println!("{panic}");
-        true
-    } else {
-        false
+        return true;
     }
+
+    let report = engine.collect_forgotten();
+
+    if !report.is_empty() {
+        println!("warning: items were missed by dropped value collection:\n{}", report);
+    }
+
+    false
 }
 
 fn main() {

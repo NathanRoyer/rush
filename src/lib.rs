@@ -99,7 +99,7 @@ impl Panic {
             ctx.stringify_path(path, &mut repr);
             repr += "] ";
 
-            builtin::dump(&mut repr, &engine, &value);
+            builtin::dump(&mut repr, &engine.stores, &engine.context, &value);
 
             let mut truncated = false;
 

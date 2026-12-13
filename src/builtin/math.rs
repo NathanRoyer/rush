@@ -5,7 +5,7 @@ use super::*;
 pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     use BuiltIn::*;
 
-    let Some([a, b]) = engine.unpack(parameters) else {
+    let [a, b] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
 
@@ -19,9 +19,7 @@ pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         return Ok(Value::from(result.unwrap_or_default()));
     }
 
-    // todo: collect parameters
-
-    match (&a.built_in, &b.built_in) {
+    let ret = match (&a.built_in, &b.built_in) {
         (Str(a, _rc1), Str(b, _rc2)) => {
             let get = |i| engine.stores.get_str(i).unwrap();
             let string = get(*a).to_string() + get(*b);
@@ -34,7 +32,10 @@ pub fn add(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
             Ok(engine.stores.new_vec(vec))
         },
         _other => Err(Panic::new("unsupported values", [])),
-    }
+    };
+
+    engine.collect_value_vec(parameters);
+    ret
 }
 
 pub fn subtract(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
