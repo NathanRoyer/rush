@@ -260,6 +260,8 @@ impl Engine {
                 StatementData::For(iter, body) => {
                     let iter_val = self.eval(iter)?;
 
+                    // todo: check if iter method exists
+
                     loop {
                         let this = iter_val.clone();
                         let method = self.context.names.next;

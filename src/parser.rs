@@ -561,17 +561,20 @@ impl Parser {
             let name = self.parse_name(iter)?;
             let next = iter.next().map(tok);
 
-            let tuple = (&next, current_impl, params.is_empty());
+            let is_self = name == self.context.names.this;
+            let valid_self = is_self && params.is_empty();
+
+            let tuple = (&next, current_impl, valid_self);
             if let (None | Some(Token::Comma), Some(index), true) = tuple {
                 params.push((name, vec![index]));
                 continue;
             }
 
-            let Some(Token::Colon) = next else {
-                return self.error("expected ':'");
+            let (list, next) = match next {
+                Some(Token::Colon) => self.parse_type_spec(iter)?,
+                other => (Vec::new(), other),
             };
 
-            let (list, next) = self.parse_type_spec(iter)?;
             params.push((name, list));
 
             match next {

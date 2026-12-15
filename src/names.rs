@@ -16,6 +16,7 @@ pub struct Names {
     pub less: NameIndex,
     pub next: NameIndex,
     pub from: NameIndex,
+    pub this: NameIndex,
     pub add: NameIndex,
     pub get: NameIndex,
     pub set: NameIndex,
@@ -44,6 +45,7 @@ impl Default for Names {
         let less = push("less");
         let next = push("next");
         let from = push("from");
+        let this = push("self");
         let add = push("add");
         let get = push("get");
         let set = push("set");
@@ -63,6 +65,7 @@ impl Default for Names {
             less,
             next,
             from,
+            this,
             add,
             get,
             set,
@@ -87,6 +90,7 @@ impl Names {
             less: NameIndex::MAX,
             next: NameIndex::MAX,
             from: NameIndex::MAX,
+            this: NameIndex::MAX,
             add: NameIndex::MAX,
             get: NameIndex::MAX,
             set: NameIndex::MAX,
