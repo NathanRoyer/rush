@@ -65,7 +65,8 @@ pub struct Engine {
     pub call_stack: Vec<FuncIndex>,
     pub context: Arc<Context>,
     pub stores: Stores,
-    locals: Vec<Value>,
+    frames: Vec<usize>,
+    locals: Vec<(Value, TypeList)>,
     logger: Logger,
     line: usize,
 }
@@ -96,6 +97,7 @@ impl Clone for Engine {
             stores: Stores::default(),
             call_stack: Vec::new(),
             locals: Vec::new(),
+            frames: Vec::new(),
             logger: self.logger,
             line: 0,
         }
@@ -111,6 +113,7 @@ impl Engine {
             stores: Stores::default(),
             call_stack: Vec::new(),
             locals: Vec::new(),
+            frames: Vec::new(),
             logger,
             line: 0,
         }
@@ -181,8 +184,7 @@ impl Engine {
         let ret = match &func.data {
             FuncData::Redirect(_) => unreachable!(/* handled earlier */),
             FuncData::Rush(body) => {
-                let mut backup = self.value_vec([]);
-                backup.extend(self.locals.drain(..));
+                self.frames.push(self.locals.len());
                 let mut param_iter = parameters.drain(..);
 
                 let msg = "value did not pass parameter type check";
@@ -191,7 +193,7 @@ impl Engine {
                     let value = param_iter.next();
                     let value = value.unwrap_or_default();
                     let value = self.type_check(value, &spec, msg)?;
-                    self.locals.push(value);
+                    self.locals.push((value, spec.clone()));
                 }
 
                 let _extra = param_iter.count();
@@ -207,9 +209,13 @@ impl Engine {
                     Err(BlockExit::Continue) => panic("unexpected 'continue'"),
                 };
 
-                let parameters = take(&mut self.locals);
-                self.stores.collect_value_vec(parameters);
-                self.locals = backup;
+                let frame_offset = self.frames.pop().unwrap();
+                let param_iter = self.locals.drain(frame_offset..);
+
+                // collect parameters
+                for (value, _spec) in param_iter {
+                    self.stores.collect(value);
+                }
 
                 ret
             },
@@ -255,7 +261,7 @@ impl Engine {
 
                     let msg = "value did not pass let binding type check";
                     let value = self.type_check(value, &spec, msg)?;
-                    self.locals.push(value);
+                    self.locals.push((value, spec.clone()));
                 },
                 StatementData::For(iter, body) => {
                     let iter_val = self.eval(iter)?;
@@ -271,9 +277,9 @@ impl Engine {
                             break;
                         }
 
-                        self.locals.push(item);
+                        self.locals.push((item, Arc::default()));
                         let exit = self.run_block(body);
-                        let item = self.locals.pop().unwrap();
+                        let (item, _spec) = self.locals.pop().unwrap();
                         self.stores.collect(item);
 
                         match exit {
@@ -326,7 +332,9 @@ impl Engine {
             }
         };
 
-        for dropped in self.locals.drain(local_offset..) {
+        let block_vars = self.locals.drain(local_offset..);
+
+        for (dropped, _spec) in block_vars {
             self.stores.collect(dropped);
         }
 
@@ -482,8 +490,10 @@ impl Engine {
                 for part in &data.dyn_parts {
                     string += &part.prefix;
 
-                    let this = self.locals[part.local].clone();
-                    let tmp = self.method(this, self.context.names.dump, [])?;
+                    let frame_offset = self.frames.last().unwrap_or(&0);
+                    let index = *frame_offset + part.local;
+                    let (this, _spec) = &self.locals[index];
+                    let tmp = self.method(this.clone(), self.context.names.dump, [])?;
 
                     let BuiltIn::Str(i, _rc) = &tmp.built_in else {
                         let msg = "dump method returned non-string";
@@ -497,7 +507,11 @@ impl Engine {
                 string += &data.lit_end;
                 self.stores.new_string(string)
             },
-            Expression::Local(i) => self.locals[*i].clone(),
+            Expression::Local(i) => {
+                let frame_offset = self.frames.last().unwrap_or(&0);
+                let (value, _spec) = &self.locals[*frame_offset + *i];
+                value.clone()
+            },
             Expression::Const(i) => {
                 let ctx = self.context.clone();
                 self.eval(&ctx.constants[*i])?
@@ -526,7 +540,10 @@ impl Engine {
         let mut new_value = self.eval(src)?;
 
         if let Expression::Local(i) = dst {
-            let old_value = take(&mut self.locals[*i]);
+            let frame_offset = self.frames.last().unwrap_or(&0);
+            let index = *frame_offset + *i;
+
+            let (old_value, spec) = take(&mut self.locals[index]);
 
             if let Some(operation) = operation {
                 new_value = self.method(old_value, operation, [new_value])?;
@@ -534,7 +551,10 @@ impl Engine {
                 self.stores.collect(old_value);
             }
 
-            self.locals[*i] = new_value;
+            let panic_msg = "value did not pass variable type check";
+            let new_value = self.type_check(new_value, &spec, panic_msg)?;
+
+            self.locals[index] = (new_value, spec);
             return Ok(());
         }
 
@@ -554,6 +574,7 @@ impl Engine {
             new_value = self.method(old_value, operation, [new_value])?;
         }
 
+        // the set method is supposed to check the value type for struct fields
         let old_value = self.method(this, self.context.names.set, [index, new_value])?;
         self.stores.collect(old_value);
 
@@ -638,7 +659,7 @@ impl Engine {
         None
     }
 
-    fn type_check(&mut self, value: Value, spec: &[TypeIndex], panic_msg: &'static str) -> FuncRes {
+    pub(crate) fn type_check(&mut self, value: Value, spec: &[TypeIndex], panic_msg: &'static str) -> FuncRes {
         if spec.is_empty() {
             return Ok(value);
         }

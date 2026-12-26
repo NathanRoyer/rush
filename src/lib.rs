@@ -29,7 +29,7 @@ pub type Logger = fn(func: &str, line: usize, level: u8, message: &str);
 /// Rust functions exposed to rush code
 pub type BuiltInFunc = fn(&mut Engine, Vec<Value>) -> FuncRes;
 type FuncRes = Result<Value, Panic>;
-type TypeList = Vec<TypeIndex>;
+type TypeList = Arc<[TypeIndex]>;
 
 /// Index to a constant expression in a [`Context`]
 pub type ConstIndex = usize;
@@ -120,7 +120,7 @@ impl Panic {
     }
 }
 
-// sorted by name string (not name index)
+// sorted by name charstring value (not raw name index)
 type Fields = Vec<(NameIndex, TypeList)>;
 
 enum TypeData {

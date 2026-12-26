@@ -32,6 +32,9 @@ fn main() {
         b: 9,
     };
 
+    /* FIELD INSERTION (map only) */
+    unconstrained.c = 7;
+
     /* STRUCT CASTING */
     let test: Test = unconstrained;
 

@@ -139,10 +139,10 @@ impl Parser {
 
     fn decl_fn(&mut self) -> Item {
         let dummy = Function {
-            canonical_path: Arc::new([]),
-            parameters: Vec::new(),
-            return_type: Vec::new(),
             data: FuncData::Rush(Vec::new()),
+            canonical_path: Arc::default(),
+            return_type: Arc::default(),
+            parameters: Vec::new(),
         };
 
         let index = self.context.functions.len();
@@ -517,7 +517,7 @@ impl Parser {
 
         let (return_type, next) = match iter.next().map(tok) {
             Some(Token::SigRet) => self.parse_type_spec(iter)?,
-            other => (vec![super::VOID_TYPE], other),
+            other => (TypeList::from([super::VOID_TYPE]), other),
         };
 
         let data = match next {
@@ -534,7 +534,7 @@ impl Parser {
                     self.locals.push(name_str.to_string());
                 }
 
-                let body = self.parse_block(body)?;
+                let body = self.parse_block(&body)?;
                 self.locals.clear();
 
                 FuncData::Rush(body)
@@ -566,13 +566,13 @@ impl Parser {
 
             let tuple = (&next, current_impl, valid_self);
             if let (None | Some(Token::Comma), Some(index), true) = tuple {
-                params.push((name, vec![index]));
+                params.push((name, TypeList::from([index])));
                 continue;
             }
 
             let (list, next) = match next {
                 Some(Token::Colon) => self.parse_type_spec(iter)?,
-                other => (Vec::new(), other),
+                other => (Arc::default(), other),
             };
 
             params.push((name, list));
@@ -645,7 +645,7 @@ impl Parser {
     fn parse_type_spec<'b, 'a>(
         &mut self,
         iter: &'b mut Tokens<'a>,
-    ) -> Res<(Vec<TypeIndex>, Option<&'b Token<'a>>)> {
+    ) -> Res<(TypeList, Option<&'b Token<'a>>)> {
         let mut list = Vec::new();
         let mut allow_any = true;
 
@@ -665,7 +665,7 @@ impl Parser {
             }
         };
 
-        Ok((list, next))
+        Ok((list.into(), next))
     }
 
     fn parse_block(&mut self, mut body: &[TokenData]) -> Res<Vec<Statement>> {
@@ -821,7 +821,7 @@ impl Parser {
 
         let (spec, mut next) = match iter.next().map(tok) {
             Some(Token::Colon) => self.parse_type_spec(iter)?,
-            other => (Vec::new(), other),
+            other => (Arc::default(), other),
         };
 
         if let Some(Token::Equal) = next {
@@ -1313,7 +1313,7 @@ impl Parser {
 }
 
 fn try_expression(locals: usize, line: usize, inner: Expression) -> Expression {
-    let store_st = Statement { data: StatementData::LocalPush(vec![], Some(inner)), line };
+    let store_st = Statement { data: StatementData::LocalPush(Arc::default(), Some(inner)), line };
     let load_ex = Expression::Local(locals);
 
     let return_st = Statement { data: StatementData::Return(None), line };
