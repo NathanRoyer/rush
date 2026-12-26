@@ -17,7 +17,7 @@ struct Map {}
 
 struct type_ref {}
 struct func_ref {}
-struct name {}
+struct name_ref {}
 
 /* core type methods */
 
@@ -123,7 +123,7 @@ impl Str {
 
     fn from(thing: any) -> Str | void {
         match type_of(thing) {
-            name => dump(name),
+            name_ref => dump(thing),
             _ => NONE,
         }
     }
@@ -197,7 +197,7 @@ impl func_ref {
     fn less;
 }
 
-impl name {
+impl name_ref {
     fn dump;
     fn different;
     fn greater;
@@ -613,7 +613,7 @@ impl byte_w {
 fn open_r(path: Str) -> byte_r;
 fn open_w(path: Str) -> byte_w;
 
-fn resolve(name: Str) -> Str;
+fn resolve(domain_name: Str) -> Str;
 fn connect_tcp(ip: Str, port: any_int) -> socket;
 fn connect_tls(ip: Str, port: any_int) -> socket;
 

@@ -1,7 +1,6 @@
 use alloc::string::String;
 use core::mem::replace;
 use alloc::vec::Vec;
-use crate::TypeData;
 use alloc::format;
 use super::*;
 
@@ -312,22 +311,20 @@ pub fn set(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
 
     if this.built_in.type_index() != this.type_index {
         let ctx = &engine.context.clone();
-        let struct_def = &ctx.types[this.type_index];
+        let field_map = &ctx.types[this.type_index].fields;
 
-        if let TypeData::Struct(field_map) = &struct_def.data {
-            let entry_cmp = |(name, _spec): &_| {
-                let found = BuiltIn::Name(*name);
-                cmp(engine, &found.into(), &index)
-            };
+        let entry_cmp = |(name, _spec): &_| {
+            let found = BuiltIn::Name(*name);
+            cmp(engine, &found.into(), &index)
+        };
 
-            let Ok(field_index) = field_map.binary_search_by(entry_cmp) else {
-                return Err(Panic::new("not a field of this struct", []));
-            };
+        let Ok(field_index) = field_map.binary_search_by(entry_cmp) else {
+            return Err(Panic::new("not a field of this struct", []));
+        };
 
-            let (_name, spec) = &field_map[field_index];
-            let panic_msg = "value did not pass field type check";
-            new_value = engine.type_check(new_value, spec, panic_msg)?;
-        }
+        let (_name, spec) = &field_map[field_index];
+        let panic_msg = "value did not pass field type check";
+        new_value = engine.type_check(new_value, spec, panic_msg)?;
     }
 
     let entry_i = map_find(engine, *map_i, &index);

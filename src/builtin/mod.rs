@@ -131,7 +131,7 @@ pub fn check_builtin_types(ctx: &Context) {
     check("Map", BuiltInType::Map as _);
     check("type_ref", BuiltInType::Type as _);
     check("func_ref", BuiltInType::Func as _);
-    check("name", BuiltInType::Name as _);
+    check("name_ref", BuiltInType::Name as _);
 }
 
 pub fn equal_test(engine: &Engine, a: &Value, b: &Value) -> bool {

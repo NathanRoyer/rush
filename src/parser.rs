@@ -6,8 +6,8 @@ use super::engine::{
 };
 
 use super::{
-    Function, TypeData, NameIndex, ItemPath, Names, Type,
-    Context, TypeIndex, FuncData, TypeList, Item,
+    Function, NameIndex, ItemPath, Names, TypeFilter, Item,
+    Context, TypeIndex, FuncData, Type, FilterCandidate,
 };
 
 use alloc::string::{String, ToString};
@@ -43,7 +43,7 @@ struct ExprPart {
 
 type Tokens<'a> = core::slice::Iter<'a, TokenData<'a>>;
 type MaybeToken<'a> = Option<&'a Token<'a>>;
-type ParamDef = (NameIndex, TypeList);
+type ParamDef = (NameIndex, TypeFilter);
 
 fn tok<'a, 'b>(data: &'b TokenData<'a>) -> &'b Token<'a> {
     &**data
@@ -109,10 +109,10 @@ impl Parser {
             self.line = token.line;
 
             let maybe_decl = match &**token {
-                Token::Struct => Some(Self::decl_type as Decl),
+                Token::Struct => Some(Self::decl_struct as Decl),
                 Token::Const => Some(Self::decl_const as Decl),
-                Token::Trait => Some(Self::decl_type as Decl),
-                Token::Type => Some(Self::decl_type as Decl),
+                Token::Trait => Some(Self::decl_trait as Decl),
+                Token::Type => Some(Self::decl_alias as Decl),
                 Token::Fn => Some(Self::decl_fn as Decl),
                 Token::Impl => None,
                 Token::Use => {
@@ -150,17 +150,29 @@ impl Parser {
         Item::Function(index)
     }
 
-    fn decl_type(&mut self) -> Item {
+    fn decl_struct(&mut self) -> Item {
         let dummy = Type {
             canonical_path: Arc::new([]),
-            data: TypeData::Struct(Vec::new()),
             methods: LiteMap::new(),
             traits: LiteMap::new(),
+            fields: Vec::new(),
         };
 
         let index = self.context.types.len();
         self.context.types.push(dummy);
         Item::Type(index)
+    }
+
+    fn decl_alias(&mut self) -> Item {
+        let index = self.context.aliases.len();
+        self.context.aliases.push(TypeFilter::default());
+        Item::Alias(index)
+    }
+
+    fn decl_trait(&mut self) -> Item {
+        let index = self.context.traits.len();
+        self.context.traits.push(Vec::new());
+        Item::Trait(index)
     }
 
     fn decl_const(&mut self) -> Item {
@@ -178,6 +190,8 @@ impl Parser {
         match index {
             Item::Function(index) => *index,
             Item::Const(index) => *index,
+            Item::Trait(index) => *index,
+            Item::Alias(index) => *index,
             Item::Type(index) => *index,
             _other => unreachable!(),
         }
@@ -208,12 +222,6 @@ impl Parser {
 
     fn decl_impl(&mut self, iter: &mut Tokens) -> Res<()> {
         let index = self.parse_type_ref(iter, false)?;
-
-        let handle = &mut self.context.types[index];
-
-        if !matches!(handle.data, TypeData::Struct(_)) {
-            return self.error("'impl' is only valid for structs");
-        }
 
         let Some(Token::Braced(tokens)) = iter.next().map(tok) else {
             return self.error("expected '{'");
@@ -360,14 +368,13 @@ impl Parser {
 
     fn define_alias(&mut self, iter: &mut Tokens) -> Res<()> {
         let name = self.parse_name(iter)?;
-        let canonical_path = self.rel_path(name);
         let index = self.index_of(name);
 
         let Some(Token::Equal) = iter.next().map(tok) else {
             return self.error("expected '='");
         };
 
-        let (list, Some(Token::Semi)) = self.parse_type_spec(iter)? else {
+        let (list, Some(Token::Semi)) = self.parse_type_filter(iter)? else {
             return self.error("expected '|' or ';'");
         };
 
@@ -375,9 +382,7 @@ impl Parser {
             return self.error("cannot alias 'any'");
         }
 
-        let handle = &mut self.context.types[index];
-        handle.canonical_path = canonical_path;
-        handle.data = TypeData::Alias(list);
+        self.context.aliases[index] = list;
 
         Ok(())
     }
@@ -406,7 +411,6 @@ impl Parser {
 
     fn define_trait(&mut self, iter: &mut Tokens) -> Res<()> {
         let name = self.parse_name(iter)?;
-        let canonical_path = self.rel_path(name);
         let index = self.index_of(name);
 
         let Some(Token::Braced(tokens)) = iter.next().map(tok) else {
@@ -430,9 +434,7 @@ impl Parser {
             };
         }
 
-        let handle = &mut self.context.types[index];
-        handle.canonical_path = canonical_path;
-        handle.data = TypeData::Trait(methods);
+        self.context.traits[index] = methods;
 
         Ok(())
     }
@@ -456,7 +458,7 @@ impl Parser {
                 return self.error("expected ':'");
             };
 
-            let (spec, Some(Token::Comma)) = self.parse_type_spec(&mut iter)? else {
+            let (spec, Some(Token::Comma)) = self.parse_type_filter(&mut iter)? else {
                 return self.error("expected '|' or ','");
             };
 
@@ -468,7 +470,7 @@ impl Parser {
 
         let handle = &mut self.context.types[index];
         handle.canonical_path = canonical_path;
-        handle.data = TypeData::Struct(fields);
+        handle.fields = fields;
 
         Ok(())
     }
@@ -516,8 +518,8 @@ impl Parser {
         let parameters = self.parse_param_defs(&mut par_iter, current_impl)?;
 
         let (return_type, next) = match iter.next().map(tok) {
-            Some(Token::SigRet) => self.parse_type_spec(iter)?,
-            other => (TypeList::from([super::VOID_TYPE]), other),
+            Some(Token::SigRet) => self.parse_type_filter(iter)?,
+            other => (TypeFilter::from([super::VOID_CANDIDATE]), other),
         };
 
         let data = match next {
@@ -566,12 +568,13 @@ impl Parser {
 
             let tuple = (&next, current_impl, valid_self);
             if let (None | Some(Token::Comma), Some(index), true) = tuple {
-                params.push((name, TypeList::from([index])));
+                let candidates = [FilterCandidate::Type(index)];
+                params.push((name, TypeFilter::from(candidates)));
                 continue;
             }
 
             let (list, next) = match next {
-                Some(Token::Colon) => self.parse_type_spec(iter)?,
+                Some(Token::Colon) => self.parse_type_filter(iter)?,
                 other => (Arc::default(), other),
             };
 
@@ -629,34 +632,50 @@ impl Parser {
         }
     }
 
-    fn parse_type_ref(&mut self, iter: &mut Tokens, allow_any: bool) -> Res<TypeIndex> {
+    fn parse_item_ref(&mut self, iter: &mut Tokens, allow_any: bool) -> Res<Item> {
         let first = match iter.next().map(tok) {
             Some(Token::Alphanumeric(name)) => self.get_name(name)?,
-            Some(Token::Any) if allow_any => return Ok(ANY_TYPE),
+            Some(Token::Any) if allow_any => return Ok(Item::Type(ANY_TYPE)),
             _other => return self.error("expected type ref"),
         };
 
         match self.resolve(first, iter)? {
-            Some(Item::Type(i)) => Ok(i),
+            None => self.error("item not found"),
+            Some(item) => Ok(item),
+        }
+    }
+
+    fn parse_type_ref(&mut self, iter: &mut Tokens, allow_any: bool) -> Res<TypeIndex> {
+        match self.parse_item_ref(iter, allow_any)? {
+            Item::Type(i) => Ok(i),
             _other => return self.error("invalid type"),
         }
     }
 
-    fn parse_type_spec<'b, 'a>(
+    fn parse_type_filter<'b, 'a>(
         &mut self,
         iter: &'b mut Tokens<'a>,
-    ) -> Res<(TypeList, Option<&'b Token<'a>>)> {
+    ) -> Res<(TypeFilter, Option<&'b Token<'a>>)> {
         let mut list = Vec::new();
         let mut allow_any = true;
 
         let next = loop {
-            let index = self.parse_type_ref(iter, allow_any)?;
+            let item = self.parse_item_ref(iter, allow_any)?;
 
-            if index == ANY_TYPE {
+            if item == Item::Type(ANY_TYPE) {
                 break iter.next().map(tok);
             };
 
-            list.push(index);
+            let candidate = match item {
+                Item::Type(i) => FilterCandidate::Type(i),
+                Item::Trait(i) => FilterCandidate::Trait(i),
+                Item::Alias(i) => FilterCandidate::Alias(i),
+                _other => {
+                    return self.error("invalid type filter");
+                },
+            };
+
+            list.push(candidate);
             allow_any = false;
 
             match iter.next().map(tok) {
@@ -820,7 +839,7 @@ impl Parser {
         let mut expr = None;
 
         let (spec, mut next) = match iter.next().map(tok) {
-            Some(Token::Colon) => self.parse_type_spec(iter)?,
+            Some(Token::Colon) => self.parse_type_filter(iter)?,
             other => (Arc::default(), other),
         };
 
@@ -961,10 +980,7 @@ impl Parser {
                         fields.sort_by_key(|(name_i, _)| &names[*name_i]);
 
                         if index != (BuiltInType::Map as usize) {
-                            let TypeData::Struct(field_defs) = &self.context.types[index].data else {
-                                return self.error("type is not a struct");
-                            };
-
+                            let field_defs = &self.context.types[index].fields;
                             let reference = field_defs.iter().map(|(k, _)| k);
                             let encountered = fields.iter().map(|(k, _)| k);
 
@@ -1114,7 +1130,8 @@ impl Parser {
                     Some(Item::Function(i)) => Ok(Expression::Func(i)),
                     Some(Item::Const(i)) => Ok(Expression::Const(i)),
                     Some(Item::Type(i)) => Ok(Expression::Type(i)),
-                    _other => return self.error("invalid number, item or local"),
+                    Some(_other) => return self.error("invalid number, item or local"),
+                    None => return self.error("unknown number, item or local"),
                 }
             },
             Token::CodeStr(data) => {

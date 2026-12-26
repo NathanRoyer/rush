@@ -23,22 +23,36 @@ pub use parser::Error as ParsingError;
 pub use engine::Engine;
 
 const VOID_TYPE: TypeIndex = builtin::BuiltInType::Void as TypeIndex;
+const VOID_CANDIDATE: FilterCandidate = FilterCandidate::Type(VOID_TYPE);
 
 pub type Logger = fn(func: &str, line: usize, level: u8, message: &str);
 
 /// Rust functions exposed to rush code
 pub type BuiltInFunc = fn(&mut Engine, Vec<Value>) -> FuncRes;
 type FuncRes = Result<Value, Panic>;
-type TypeList = Arc<[TypeIndex]>;
 
-/// Index to a constant expression in a [`Context`]
-pub type ConstIndex = usize;
-/// Index to a type in a [`Context`]
+pub type TypeFilter = Arc<[FilterCandidate]>;
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum FilterCandidate {
+    Type(TypeIndex),
+    Alias(AliasIndex),
+    Trait(TraitIndex),
+}
+
+/// Index to an alias in a [`Context`]
+pub type AliasIndex = usize;
+/// Index to a struct in a [`Context`]
 pub type TypeIndex = usize;
+/// Index to a trait in a [`Context`]
+pub type TraitIndex = usize;
+
 /// Index to a function in a [`Context`]
 pub type FuncIndex = usize;
 /// Index to an identifier in a [`Context`]
 pub type NameIndex = usize;
+/// Index to a constant expression in a [`Context`]
+pub type ConstIndex = usize;
 
 /// Object that can represent any rush value
 #[derive(Clone, Debug)]
@@ -121,57 +135,56 @@ impl Panic {
 }
 
 // sorted by name charstring value (not raw name index)
-type Fields = Vec<(NameIndex, TypeList)>;
-
-enum TypeData {
-    Trait(Vec<NameIndex>),
-    Struct(Fields),
-    Alias(TypeList),
-}
+type Fields = Vec<(NameIndex, TypeFilter)>;
+type TraitMethods = Vec<NameIndex>;
 
 struct Type {
-    canonical_path: ItemPath,
-    data: TypeData,
     methods: LiteMap<NameIndex, FuncIndex>,
     traits: LiteMap<TypeIndex, ()>,
+    canonical_path: ItemPath,
+    fields: Fields,
 }
 
 #[derive(Clone)]
 enum FuncData {
     BuiltIn(BuiltInFunc),
-    Rush(engine::Block),
     Redirect(FuncIndex),
+    Rush(engine::Block),
 }
 
 #[derive(Clone)]
 struct Function {
+    parameters: Vec<(NameIndex, TypeFilter)>,
     canonical_path: ItemPath,
-    parameters: Vec<(NameIndex, TypeList)>,
-    return_type: TypeList,
+    return_type: TypeFilter,
     data: FuncData,
-}
-
-/// Registry of all defined items (function, type or constant)
-pub struct Context {
-    built_in_funcs: LiteMap<&'static str, BuiltInFunc>,
-    constants: Vec<Expression>,
-    functions: Vec<Function>,
-    resolver: Resolver,
-    types: Vec<Type>,
-    names: Names,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Item {
+    Type(TypeIndex),
     Function(FuncIndex),
     Redirect(ItemPath),
     Const(ConstIndex),
-    Type(TypeIndex),
+    Trait(TraitIndex),
+    Alias(AliasIndex),
     Group,
 }
 
 type ItemPath = Arc<[NameIndex]>;
 type Resolver = LiteMap<ItemPath, Item>;
+
+/// Registry of all defined items (function, type or constant)
+pub struct Context {
+    built_in_funcs: LiteMap<&'static str, BuiltInFunc>,
+    constants: Vec<Expression>,
+    traits: Vec<TraitMethods>,
+    functions: Vec<Function>,
+    aliases: Vec<TypeFilter>,
+    types: Vec<Type>,
+    names: Names,
+    resolver: Resolver,
+}
 
 impl Context {
     fn empty() -> Self {
@@ -181,6 +194,8 @@ impl Context {
             names: Names::empty(),
             constants: Vec::new(),
             functions: Vec::new(),
+            aliases: Vec::new(),
+            traits: Vec::new(),
             types: Vec::new(),
         }
     }
@@ -210,32 +225,16 @@ impl Context {
     }
 
     fn tag_trait_fellows(&mut self) {
-        let len = self.types.len();
-        let mut spec = Vec::new();
-
-        for trait_index in 0..len {
-            let handle = &self.types[trait_index];
-
-            let TypeData::Trait(methods) = &handle.data else {
-                continue;
-            };
-
-            spec.extend_from_slice(&methods);
-
-            for type_index in 0..len {
-                let handle = &mut self.types[type_index];
-
-                let is_fellow = spec
-                    .iter()
-                    .all(|name| handle.methods.contains_key(name));
+        for (trait_index, methods) in self.traits.iter().enumerate() {
+            for type_def in self.types.iter_mut() {
+                let has_method = |name| type_def.methods.contains_key(name);
+                let is_fellow = methods.iter().all(has_method);
 
                 match is_fellow {
-                    true => handle.traits.insert(trait_index, ()),
-                    false => handle.traits.remove(&trait_index),
+                    true => type_def.traits.insert(trait_index, ()),
+                    false => type_def.traits.remove(&trait_index),
                 };
             }
-
-            spec.clear();
         }
     }
 
