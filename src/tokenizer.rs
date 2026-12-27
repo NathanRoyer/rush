@@ -22,7 +22,7 @@ pub enum Token<'a> {
     Dot, Then, Star, Plus, Minus, Equal, Slash, Comma, SigRet, Bubble,
     IsEqual, Inferior, Superior, Different, LessEqual, GreaterEqual,
     If, For, Else, Loop, Match, While, Break, Return, Continue,
-    Fn, In, Let, Use, Any, Impl, Type, Const, Trait, Struct,
+    Fn, In, Let, Use, Impl, Type, Const, Trait, Struct,
     AddAssign, SubAssign, MulAssign, DivAssign,
 
     Bracketed(Vec<TokenData<'a>>),
@@ -242,7 +242,6 @@ fn try_alphanumeric<'a>(text: &mut &'a str) -> Option<Token<'a>> {
 
         "if" => Token::If,
         "for" => Token::For,
-        "any" => Token::Any,
         "else" => Token::Else,
         "loop" => Token::Loop,
         "match" => Token::Match,

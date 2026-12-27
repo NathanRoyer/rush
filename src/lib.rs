@@ -136,7 +136,6 @@ impl Panic {
 
 // sorted by name charstring value (not raw name index)
 type Fields = Vec<(NameIndex, TypeFilter)>;
-type TraitMethods = Vec<NameIndex>;
 
 struct Type {
     methods: LiteMap<NameIndex, FuncIndex>,
@@ -157,7 +156,15 @@ struct Function {
     parameters: Vec<(NameIndex, TypeFilter)>,
     canonical_path: ItemPath,
     return_type: TypeFilter,
+    from_trait: bool,
     data: FuncData,
+}
+
+#[derive(Clone)]
+struct Trait {
+    provided: LiteMap<NameIndex, FuncIndex>,
+    required: Vec<NameIndex>,
+    canonical_path: ItemPath,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,7 +185,7 @@ type Resolver = LiteMap<ItemPath, Item>;
 pub struct Context {
     built_in_funcs: LiteMap<&'static str, BuiltInFunc>,
     constants: Vec<Expression>,
-    traits: Vec<TraitMethods>,
+    traits: Vec<Trait>,
     functions: Vec<Function>,
     aliases: Vec<TypeFilter>,
     types: Vec<Type>,
@@ -225,16 +232,32 @@ impl Context {
     }
 
     fn tag_trait_fellows(&mut self) {
-        for (trait_index, methods) in self.traits.iter().enumerate() {
+        for (trait_index, trait_def) in self.traits.iter().enumerate() {
             for type_def in self.types.iter_mut() {
                 let has_method = |name| type_def.methods.contains_key(name);
-                let is_fellow = methods.iter().all(has_method);
+                let is_fellow = trait_def.required.iter().all(has_method);
 
-                match is_fellow {
-                    true => type_def.traits.insert(trait_index, ()),
-                    false => type_def.traits.remove(&trait_index),
-                };
+                if !is_fellow {
+                    continue;
+                }
+
+                type_def.traits.insert(trait_index, ());
+
+                for (name, func_index) in &trait_def.provided {
+                    type_def.methods.try_insert(*name, *func_index);
+                }
             }
+        }
+    }
+
+    fn trait_cleanup(&mut self) {
+        let not_from_trait = |_: &NameIndex, i: &FuncIndex| {
+            !self.functions[*i].from_trait
+        };
+
+        for type_def in self.types.iter_mut() {
+            type_def.methods.retain(not_from_trait);
+            type_def.traits.clear();
         }
     }
 

@@ -21,12 +21,25 @@ struct name_ref {}
 
 /* core type methods */
 
-fn different(self: any, other: any) -> bool;
-fn greater(self: any, other: any) -> bool;
-fn equal(self: any, other: any) -> bool;
-fn less(self: any, other: any) -> bool;
+trait any {
+    fn different(self, other: any) -> bool;
+    fn greater(self, other: any) -> bool;
+    fn equal(self, other: any) -> bool;
+    fn less(self, other: any) -> bool;
+    fn dump(self) -> Str;
+}
+
+trait any_num {
+    fn negate;
+
+    fn add(self, other: any_num) -> opt_num;
+    fn clamp(self, min: any_num, max: any_num) -> int;
+    fn divide(self, other: any_num) -> opt_num;
+    fn subtract(self, other: any_num) -> opt_num;
+    fn multiply(self, other: any_num) -> opt_num;
+}
+
 fn type_of(self: any) -> type_ref;
-fn dump(self: any) -> Str;
 
 fn int_from(self: any) -> int | void;
 fn reg_from(self: any) -> reg | void;
@@ -36,70 +49,21 @@ fn negate(self: any) -> any {
     0 - self
 }
 
-impl void {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-}
-
-impl bool {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-}
-
 impl int {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-
     fn negate;
     fn from = int_from;
     fn abs(self) -> any_int;
-    fn add(self, other: any_num) -> opt_num;
-    fn clamp(self, min: int, max: int) -> int;
-    fn divide(self, other: any_num) -> opt_num;
-    fn subtract(self, other: any_num) -> opt_num;
-    fn multiply(self, other: any_num) -> opt_num;
 }
 
 impl reg {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-
     fn negate;
     fn from = reg_from;
-    fn add(self, other: any_num) -> opt_num;
-    fn clamp(self, min: reg, max: reg) -> reg;
-    fn divide(self, other: any_num) -> opt_num;
-    fn subtract(self, other: any_num) -> opt_num;
-    fn multiply(self, other: any_num) -> opt_num;
 }
 
 impl f64 {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-
     fn negate;
     fn from = f64_from;
     fn abs(self) -> f64;
-    fn add(self, other: any_num) -> opt_num;
-    fn clamp(self, min: f64, max: f64) -> f64;
-    fn divide(self, other: any_num) -> opt_num;
-    fn subtract(self, other: any_num) -> opt_num;
-    fn multiply(self, other: any_num) -> opt_num;
 
     fn round(self) -> any_int;
     fn floor(self) -> any_int;
@@ -108,12 +72,6 @@ impl f64 {
 }
 
 impl Str {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-
     /* fn bytes(self) -> bytes; */
     fn find(self, other: Str) -> reg | void;
     fn copy(self, start: reg, stop: reg) -> Str | void;
@@ -123,7 +81,7 @@ impl Str {
 
     fn from(thing: any) -> Str | void {
         match type_of(thing) {
-            name_ref => dump(thing),
+            name_ref => any::dump(thing),
             _ => NONE,
         }
     }
@@ -138,12 +96,6 @@ impl Str {
 }
 
 impl Vec {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-
     fn push(self, item: any) -> reg;
     fn add(self, other: Vec) -> Vec;
     fn len(self) -> reg;
@@ -160,12 +112,6 @@ impl Vec {
 }
 
 impl Map {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-
     fn len(self) -> reg;
     fn get(self, key: any) -> any;
     fn has(self, key: any) -> bool;
@@ -179,30 +125,6 @@ impl Map {
             index: 0,
         }
     }
-}
-
-impl type_ref {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-}
-
-impl func_ref {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
-}
-
-impl name_ref {
-    fn dump;
-    fn different;
-    fn greater;
-    fn equal;
-    fn less;
 }
 
 /* iterators */
@@ -232,88 +154,92 @@ fn range(a: any_num, b: opt_num, c: opt_num) -> NumIter {
     }
 }
 
-fn avoid(iter: any, avoided: any) -> AvoidIter {
-    if avoided == NONE {
-        error("avoided cannot be void");
-        return;
-    }
+trait Iterator {
+    fn next;
 
-    AvoidIter {
-        base: iter,
-        avoided,
-    }
-}
-
-fn map(iter: any, mapper: func_ref) -> MapperIter {
-    MapperIter {
-        base: iter,
-        mapper,
-    }
-}
-
-fn take(iter: any, num: any_int) -> TakeIter {
-    TakeIter {
-        base: iter,
-        remaining: num,
-    }
-}
-
-fn until(iter: any, end: any) -> UntilIter {
-    UntilIter {
-        base: iter,
-        end,
-        reached: false,
-    }
-}
-
-fn chain(a: any, b: any) -> ChainedIter {
-    ChainedIter {
-        a,
-        b,
-        switched: false,
-    }
-}
-
-fn contains(iter: any, value: any) -> bool {
-    locate(iter, value) != NONE
-}
-
-fn locate(iter: any, value: any) -> reg | void {
-    let i = 0;
-
-    for item in iter {
-        if item == value {
-            return i;
+    fn avoid(self, avoided: any) -> AvoidIter {
+        if avoided == NONE {
+            error("avoided cannot be void");
+            return;
         }
 
-        i += 1;
-    }
-}
-
-fn find(iter: any, func: func_ref) -> any {
-    for item in iter {
-        if func(item) {
-            return item;
+        AvoidIter {
+            base: self,
+            avoided,
         }
     }
-}
 
-fn skip(iter: any, num: any_int) -> any {
-    while num > 0 {
-        iter.next();
+    fn map(self, mapper: func_ref) -> MapperIter {
+        MapperIter {
+            base: self,
+            mapper,
+        }
     }
 
-    iter
-}
-
-fn collect(iter: any) -> Vec {
-    let vec = [];
-
-    for item in iter {
-        vec.push(item);
+    fn take(self, num: any_int) -> TakeIter {
+        TakeIter {
+            base: self,
+            remaining: num,
+        }
     }
 
-    vec
+    fn until(self, end: any) -> UntilIter {
+        UntilIter {
+            base: self,
+            end,
+            reached: false,
+        }
+    }
+
+    fn chain(self, other: Iterator) -> ChainedIter {
+        ChainedIter {
+            a: self,
+            b: other,
+            switched: false,
+        }
+    }
+
+    fn contains(self, value: any) -> bool {
+        self.locate(value) != NONE
+    }
+
+    fn locate(self, value: any) -> reg | void {
+        let i = 0;
+
+        for item in self {
+            if item == value {
+                return i;
+            }
+
+            i += 1;
+        }
+    }
+
+    fn find(self, func: func_ref) -> any {
+        for item in self {
+            if func(item) {
+                return item;
+            }
+        }
+    }
+
+    fn skip(self, num: any_int) -> any {
+        while num > 0 {
+            self.next();
+        }
+
+        self
+    }
+
+    fn collect(self) -> Vec {
+        let vec = [];
+
+        for item in self {
+            vec.push(item);
+        }
+
+        vec
+    }
 }
 
 struct NumIter {
@@ -323,17 +249,6 @@ struct NumIter {
 }
 
 impl NumIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> opt_num {
         let then = self.i;
 
@@ -357,17 +272,6 @@ struct EntryIter {
 }
 
 impl EntryIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         let next = self.index + 1;
         let key = self.map.nth_key(self.index)?;
@@ -384,17 +288,6 @@ struct VecIter {
 }
 
 impl VecIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         let next = self.index + 1;
         let value = self.vec.get(self.index)?;
@@ -409,17 +302,6 @@ struct AvoidIter {
 }
 
 impl AvoidIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         let next = self.base.next();
 
@@ -437,17 +319,6 @@ struct MapperIter {
 }
 
 impl MapperIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         let next = self.base.next()?;
         self.mapper.map(next)
@@ -460,17 +331,6 @@ struct TakeIter {
 }
 
 impl TakeIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         if self.remaining == 0 {
             return NONE;
@@ -488,17 +348,6 @@ struct UntilIter {
 }
 
 impl UntilIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         if self.reached {
             return;
@@ -522,17 +371,6 @@ struct ChainedIter {
 }
 
 impl ChainedIter {
-    fn avoid;
-    fn map;
-    fn take;
-    fn until;
-    fn chain;
-    fn contains;
-    fn locate;
-    fn find;
-    fn skip;
-    fn collect;
-
     fn next(self) -> any {
         if self.switched {
             return self.b.next();
@@ -549,10 +387,9 @@ impl ChainedIter {
     }
 }
 
-/* misc types */
+/* utility aliases */
 
 type any_int = reg | int;
-type any_num = any_int | f64;
 type opt_num = any_num | void;
 
 /* logging functions */

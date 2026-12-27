@@ -123,8 +123,14 @@ impl Engine {
         self.logger = logger;
     }
 
-    pub fn context(&mut self) -> Option<&mut Context> {
-        Arc::get_mut(&mut self.context)
+    pub fn into_context(self) -> Option<Context> {
+        let mut context = Arc::into_inner(self.context);
+
+        if let Some(context) = context.as_mut() {
+            context.trait_cleanup();
+        }
+
+        context
     }
 
     pub fn value_vec<I: IntoIterator<Item = Value>>(&mut self, src: I) -> Vec<Value> {
