@@ -589,10 +589,11 @@ impl Engine {
     }
 
     fn method_vec(&mut self, this: Value, name: NameIndex, mut parameters: Vec<Value>) -> FuncRes {
-        parameters.insert(0, this.clone());
-
         let bg_type_index = this.built_in.type_index();
-        let fg_type = &self.context.types[this.type_index];
+        let fg_type_index = this.type_index;
+        parameters.insert(0, this);
+
+        let fg_type = &self.context.types[fg_type_index];
         let bg_type = &self.context.types[bg_type_index];
 
         if let Some(func_i) = fg_type.methods.get(&name) {
@@ -603,7 +604,7 @@ impl Engine {
             return self.call(*func_i, parameters);
         }
 
-        let type_val = Value::from(BuiltIn::Type(this.type_index));
+        let type_val = Value::from(BuiltIn::Type(fg_type_index));
         let name_val = Value::from(BuiltIn::Name(name));
 
         Err(Panic::new("method not found", [type_val, name_val]))
