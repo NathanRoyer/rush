@@ -289,10 +289,16 @@ impl Engine {
                         self.stores.collect(item);
 
                         match exit {
-                            Ok(_value) => (),
-                            Err(BlockExit::Break(_value)) => break,
-                            Err(BlockExit::Continue) => continue,
-                            Err(ret) => break 'outer Err(ret),
+                            Ok(value) => self.stores.collect(value),
+                            Err(BlockExit::Continue) => (),
+                            Err(BlockExit::Break(value)) => {
+                                self.stores.collect(value);
+                                break;
+                            },
+                            Err(ret) => {
+                                self.stores.collect(iter_val);
+                                break 'outer Err(ret)
+                            },
                         }
                     }
 
@@ -307,8 +313,11 @@ impl Engine {
                     self.stores.collect(condition);
 
                     match self.run_block(body) {
-                        Ok(_value) => (),
-                        Err(BlockExit::Break(_value)) => break,
+                        Ok(value) => self.stores.collect(value),
+                        Err(BlockExit::Break(value)) => {
+                            self.stores.collect(value);
+                            break
+                        },
                         Err(BlockExit::Continue) => continue,
                         Err(ret) => break 'outer Err(ret),
                     }
