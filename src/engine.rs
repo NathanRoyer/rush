@@ -306,11 +306,18 @@ impl Engine {
                 },
                 StatementData::While(cond_expr, body) => loop {
                     let condition = self.eval(cond_expr)?;
-                    if let BuiltIn::Bool(false) = &condition.built_in {
-                        break;
-                    }
 
+                    let BuiltIn::Bool(cond_bool) = &condition.built_in else {
+                        let msg = "non-boolean condition value";
+                        return Panic::new(msg, []).as_exit();
+                    };
+
+                    let cond_bool = *cond_bool;
                     self.stores.collect(condition);
+
+                    if !cond_bool {
+                        break;
+                    };
 
                     match self.run_block(body) {
                         Ok(value) => self.stores.collect(value),
@@ -431,7 +438,7 @@ impl Engine {
                     let cond_value = self.eval(condition)?.built_in;
 
                     let BuiltIn::Bool(condition) = cond_value else {
-                        let msg = "non-boolean condition";
+                        let msg = "non-boolean condition value";
                         return Panic::new(msg, []).as_exit();
                     };
 
