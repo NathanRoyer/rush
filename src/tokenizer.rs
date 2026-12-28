@@ -18,8 +18,8 @@ pub struct CodeStr<L> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Token<'a> {
-    Or, Semi, Colon, Question, Path,
-    Dot, Then, Star, Plus, Minus, Equal, Slash, Comma, SigRet, Bubble,
+    Or, Or2, And, And2, Xor, Semi, Colon, Question, Path,
+    Dot, Then, Star, Plus, Minus, Equal, Slash, Comma, SigRet,
     IsEqual, Inferior, Superior, Different, LessEqual, GreaterEqual,
     If, For, Else, Loop, Match, While, Break, Return, Continue,
     Fn, In, Let, Use, Impl, Type, Const, Trait, Struct,
@@ -53,7 +53,11 @@ const SYMBOLS: &[(&str, Token)] = &[
     ("+", Token::Plus),
     ("-", Token::Minus),
     ("*", Token::Star),
+    ("&&", Token::And2),
+    ("&", Token::And),
+    ("||", Token::Or2),
     ("|", Token::Or),
+    ("^", Token::Xor),
     ("::", Token::Path),
     (":", Token::Colon),
     ("=", Token::Equal),
@@ -231,7 +235,6 @@ fn try_alphanumeric<'a>(text: &mut &'a str) -> Option<Token<'a>> {
     let token = match alphanum {
         "fn" => Token::Fn,
         "in" => Token::In,
-        "or" => Token::Bubble,
         "use" => Token::Use,
         "let" => Token::Let,
         "impl" => Token::Impl,

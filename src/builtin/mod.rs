@@ -9,11 +9,12 @@ use alloc::vec::Vec;
 pub use store::{Stores, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::{dump, map_find};
 
-use util::{type_of, println, dump_entry, get, set, ordering, different};
+use util::{type_of, println, dump_entry, get, set, ordering};
 use util::{push, len, has, nth, find, copy_str, cut_str};
 use math::{add, subtract, multiply, divide, clamp, abs};
 
 use math::{OP_ROUND, OP_FLOOR, OP_FRACT, OP_CEIL, f64_op};
+use util::{BOOL_AND, BOOL_XOR, BOOL_OR, bool_op};
 use util::{T_F64, T_REG, T_INT, num_from};
 
 mod store;
@@ -60,10 +61,13 @@ pub fn init(ctx: &mut Context) {
     ctx.built_in_funcs.insert("debug", println::<3>);
     ctx.built_in_funcs.insert("trace", println::<4>);
 
-    ctx.built_in_funcs.insert("greater", ordering::<1>);
-    ctx.built_in_funcs.insert("equal", ordering::<0>);
-    ctx.built_in_funcs.insert("less", ordering::<-1>);
-    ctx.built_in_funcs.insert("different", different);
+    ctx.built_in_funcs.insert("greater_equal", ordering::<1, 0>);
+    ctx.built_in_funcs.insert("less_equal", ordering::<-1, 0>);
+    ctx.built_in_funcs.insert("different", ordering::<-1, 1>);
+    ctx.built_in_funcs.insert("greater", ordering::<1, 1>);
+    ctx.built_in_funcs.insert("equal", ordering::<0, 0>);
+    ctx.built_in_funcs.insert("less", ordering::<-1, -1>);
+
     ctx.built_in_funcs.insert("subtract", subtract);
     ctx.built_in_funcs.insert("multiply", multiply);
     ctx.built_in_funcs.insert("type_of", type_of);
@@ -80,6 +84,10 @@ pub fn init(ctx: &mut Context) {
     ctx.built_in_funcs.insert("find", find);
     ctx.built_in_funcs.insert("copy", copy_str);
     ctx.built_in_funcs.insert("cut", cut_str);
+
+    ctx.built_in_funcs.insert("and", bool_op::<BOOL_AND>);
+    ctx.built_in_funcs.insert("xor", bool_op::<BOOL_XOR>);
+    ctx.built_in_funcs.insert("or", bool_op::<BOOL_OR>);
 
     ctx.built_in_funcs.insert("nth_key", nth::<true>);
     ctx.built_in_funcs.insert("nth_value", nth::<false>);

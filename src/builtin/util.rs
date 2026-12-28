@@ -109,24 +109,14 @@ pub fn dump(dst: &mut String, stores: &Stores, context: &Context, value: &Value)
     }
 }
 
-pub fn ordering<const O: i8>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+pub fn ordering<const O1: i8, const O2: i8>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [a, b] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
 
     let o = cmp(&engine, a, b) as i8;
     engine.collect_value_vec(parameters);
-    Ok(Value::from(BuiltIn::Bool(o == O)))
-}
-
-pub fn different(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
-    let [a, b] = parameters.as_slice() else {
-        return Err(Panic::new("bad parameters", []));
-    };
-
-    let result = cmp(&engine, a, b) != Ordering::Equal;
-    engine.collect_value_vec(parameters);
-    Ok(Value::from(BuiltIn::Bool(result)))
+    Ok(Value::from(BuiltIn::Bool(o == O1 || o == O2)))
 }
 
 pub fn map_find(engine: &Engine, map: MapIndex, index: &Value) -> Result<usize, usize> {
@@ -490,6 +480,29 @@ pub fn num_from<const T: usize>(engine: &mut Engine, parameters: Vec<Value>) -> 
 
     engine.collect_value_vec(parameters);
     Ok(Value::from(built_in))
+}
+
+pub const BOOL_AND: usize = 0;
+pub const BOOL_XOR: usize = 1;
+pub const BOOL_OR: usize = 2;
+
+pub fn bool_op<const OP: usize>(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    let Some([a, b]) = engine.unpack(parameters) else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let (BuiltIn::Bool(a), BuiltIn::Bool(b)) = (a.built_in, b.built_in) else {
+        return Err(Panic::new("bad parameters", []));
+    };
+
+    let result = match OP {
+        BOOL_AND => a & b,
+        BOOL_XOR => a ^ b,
+        BOOL_OR => a | b,
+        _ => unreachable!(),
+    };
+
+    Ok(Value::from(BuiltIn::Bool(result)))
 }
 
 pub fn find(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {

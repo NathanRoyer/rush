@@ -17,9 +17,12 @@ pub struct Names {
     pub next: NameIndex,
     pub from: NameIndex,
     pub this: NameIndex,
+    pub and: NameIndex,
     pub add: NameIndex,
     pub get: NameIndex,
     pub set: NameIndex,
+    pub xor: NameIndex,
+    pub or: NameIndex,
 }
 
 impl Default for Names {
@@ -46,9 +49,12 @@ impl Default for Names {
         let next = push("next");
         let from = push("from");
         let this = push("self");
+        let and = push("and");
         let add = push("add");
         let get = push("get");
         let set = push("set");
+        let xor = push("xor");
+        let or = push("or");
 
         Self {
             store,
@@ -67,8 +73,11 @@ impl Default for Names {
             from,
             this,
             add,
+            and,
             get,
             set,
+            xor,
+            or,
         }
     }
 }
@@ -91,9 +100,12 @@ impl Names {
             next: NameIndex::MAX,
             from: NameIndex::MAX,
             this: NameIndex::MAX,
+            and: NameIndex::MAX,
             add: NameIndex::MAX,
             get: NameIndex::MAX,
             set: NameIndex::MAX,
+            xor: NameIndex::MAX,
+            or: NameIndex::MAX,
         }
     }
 

@@ -19,7 +19,7 @@ use alloc::vec::Vec;
 use alloc::format;
 use alloc::vec;
 
-const PRIO_LIMIT: u8 = 3;
+const PRIO_LIMIT: u8 = 8;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum MathOp {
@@ -33,6 +33,11 @@ enum MathOp {
     Multiply,
     Subtract,
     Add,
+    And,
+    Or,
+    Xor,
+    And2,
+    Or2,
 }
 
 struct ExprPart {
@@ -1137,6 +1142,11 @@ impl Parser {
                     Token::Star => MathOp::Multiply,
                     Token::Minus => MathOp::Subtract,
                     Token::Plus => MathOp::Add,
+                    Token::And2 => MathOp::And2,
+                    Token::And => MathOp::And,
+                    Token::Xor => MathOp::Xor,
+                    Token::Or2 => MathOp::Or2,
+                    Token::Or => MathOp::Or,
                     other => {
                         let expr = self.wrap_negate(negate, expr);
                         let expr = self.finalize_expr(parts, expr);
@@ -1443,21 +1453,25 @@ impl MathOp {
             Self::Multiply => names.multiply,
             Self::Subtract => names.subtract,
             Self::Add => names.add,
+            Self::And2 => names.and,
+            Self::And => names.and,
+            Self::Xor => names.xor,
+            Self::Or2 => names.or,
+            Self::Or => names.or,
         }
     }
 
     fn priority(self) -> u8 {
         match self {
-            Self::Different => 2,
-            Self::Equal => 2,
-            Self::GreaterEqual => 2,
-            Self::LessEqual => 2,
-            Self::Greater => 2,
-            Self::Less => 2,
-            Self::Divide => 0,
-            Self::Multiply => 0,
-            Self::Subtract => 1,
-            Self::Add => 1,
+            Self::Divide | Self::Multiply => 0,
+            Self::Subtract | Self::Add => 1,
+            Self::And => 2,
+            Self::Xor => 3,
+            Self::Or => 4,
+            Self::Different | Self::Equal | Self::GreaterEqual |
+            Self::LessEqual | Self::Greater | Self::Less => 5,
+            Self::And2 => 6,
+            Self::Or2 => 7,
         }
     }
 }

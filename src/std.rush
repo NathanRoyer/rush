@@ -22,6 +22,8 @@ struct name_ref {}
 /* core type methods */
 
 trait any {
+    fn greater_equal(self, other: any) -> bool;
+    fn less_equal(self, other: any) -> bool;
     fn different(self, other: any) -> bool;
     fn greater(self, other: any) -> bool;
     fn equal(self, other: any) -> bool;
@@ -47,6 +49,12 @@ fn f64_from(self: any) -> f64 | void;
 
 fn negate(self: any) -> any {
     0 - self
+}
+
+impl bool {
+    fn and(self, other: bool) -> bool;
+    fn xor(self, other: bool) -> bool;
+    fn or(self, other: bool) -> bool;
 }
 
 impl int {
