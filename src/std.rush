@@ -103,6 +103,16 @@ impl Vec {
     fn has(self, index: any_int) -> bool;
     fn set(self, index: any_int, value: any) -> any;
 
+    fn ensure_item_type(self, expected: type_ref) -> bool {
+        for item in self.iter() {
+            if type_of(item) != expected {
+                return false;
+            }
+        }
+
+        true
+    }
+
     fn iter(self) -> VecIter {
         VecIter {
             vec: self,

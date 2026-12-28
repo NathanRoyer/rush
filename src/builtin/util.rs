@@ -184,6 +184,14 @@ pub fn cmp(engine: &Engine, a_val: &Value, b_val: &Value) -> Ordering {
         return Ordering::Equal;
     }
 
+    if let (BuiltIn::Type(a), BuiltIn::Type(b)) = (a, b) {
+        return usize::cmp(a, b);
+    }
+
+    if let (BuiltIn::Func(a), BuiltIn::Func(b)) = (a, b) {
+        return usize::cmp(a, b);
+    }
+
     if let (BuiltIn::Bool(a), BuiltIn::Bool(b)) = (a, b) {
         return bool::cmp(a, b);
     }
