@@ -96,6 +96,7 @@ impl Str {
 }
 
 impl Vec {
+    fn find(self, item: any) -> reg | void;
     fn push(self, item: any) -> reg;
     fn add(self, other: Vec) -> Vec;
     fn len(self) -> reg;

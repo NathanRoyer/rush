@@ -492,7 +492,7 @@ pub fn num_from<const T: usize>(engine: &mut Engine, parameters: Vec<Value>) -> 
     Ok(Value::from(built_in))
 }
 
-pub fn find_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+pub fn find(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [this, other] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
