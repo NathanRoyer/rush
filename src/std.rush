@@ -35,10 +35,12 @@ trait any_num {
     fn negate;
 
     fn add(self, other: any_num) -> opt_num;
-    fn clamp(self, min: any_num, max: any_num) -> int;
-    fn divide(self, other: any_num) -> opt_num;
     fn subtract(self, other: any_num) -> opt_num;
     fn multiply(self, other: any_num) -> opt_num;
+    fn divide(self, other: any_num) -> opt_num;
+
+    fn clamp(self, min: any_num, max: any_num) -> int;
+    fn abs(self) -> any_int;
 }
 
 fn type_of(self: any) -> type_ref;
@@ -60,7 +62,6 @@ impl bool {
 impl int {
     fn negate;
     fn from = int_from;
-    fn abs(self) -> any_int;
 }
 
 impl reg {
@@ -71,7 +72,6 @@ impl reg {
 impl f64 {
     fn negate;
     fn from = f64_from;
-    fn abs(self) -> f64;
 
     fn round(self) -> any_int;
     fn floor(self) -> any_int;
@@ -111,6 +111,10 @@ impl Vec {
     fn get(self, index: any_int) -> any;
     fn has(self, index: any_int) -> bool;
     fn set(self, index: any_int, value: any) -> any;
+
+    fn map(self, mapper: func_ref) -> Vec {
+        self.iter().map(mapper).collect()
+    }
 
     fn ensure_item_type(self, expected: type_ref) -> bool {
         for item in self.iter() {
@@ -340,7 +344,7 @@ struct MapperIter {
 impl MapperIter {
     fn next(self) -> any {
         let next = self.base.next()?;
-        self.mapper.map(next)
+        { self.mapper }(next)
     }
 }
 

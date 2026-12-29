@@ -128,6 +128,7 @@ pub fn abs(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let result = match &this.built_in {
         BuiltIn::Float(num) => BuiltIn::Float(num.abs()),
         BuiltIn::Int(num) => BuiltIn::Int(num.abs()),
+        BuiltIn::Reg(num) => BuiltIn::Reg(*num),
         _other => return Err(Panic::new("unsupported values", [])),
     };
 

@@ -509,15 +509,14 @@ impl Parser {
 
     fn define_fn(&mut self, iter: &mut Tokens, current_impl: Option<TypeIndex>) -> Res<()> {
         let name = self.parse_name(iter)?;
+        let types = &self.context.types;
 
-        let (index, allow_import) = match current_impl {
-            Some(type_index) => {
-                let handle = &self.context.types[type_index];
-                (handle.methods[&name], true)
-            },
-            None => (self.index_of(name), false),
+        let index = match current_impl {
+            Some(type_i) => types[type_i].methods[&name],
+            None => self.index_of(name),
         };
 
+        let allow_import = current_impl.is_some();
         let mut next = iter.next().map(tok);
         let mut target = name;
 
