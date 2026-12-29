@@ -414,6 +414,7 @@ impl ChainedIter {
 /* utility aliases */
 
 type any_int = reg | int;
+type opt_int = any_int | void;
 type opt_num = any_num | void;
 
 /* logging functions */
