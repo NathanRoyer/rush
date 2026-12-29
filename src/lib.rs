@@ -218,7 +218,9 @@ impl Context {
     }
 
     pub fn add_builtin(&mut self, name: &'static str, ptr: BuiltInFunc) {
-        self.built_in_funcs.insert(name, ptr);
+        if self.built_in_funcs.try_insert(name, ptr).is_some() {
+            panic!("this name is already occupied by another built-in function");
+        }
     }
 
     fn stringify_path(&self, path: &[NameIndex], out: &mut String) {
