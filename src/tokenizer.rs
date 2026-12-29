@@ -5,16 +5,19 @@ use core::mem::take;
 use alloc::vec::Vec;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DynPart<L> {
+pub struct DynPart<L, F> {
     pub prefix: Arc<str>,
     pub local: L,
+    pub fields: Vec<F>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CodeStr<L> {
-    pub dyn_parts: Vec<DynPart<L>>,
+pub struct CodeStr<L, F> {
+    pub dyn_parts: Vec<DynPart<L, F>>,
     pub lit_end: Arc<str>,
 }
+
+pub type TokenStr<'a> = CodeStr<&'a str, &'a str>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Token<'a> {
@@ -29,7 +32,7 @@ pub enum Token<'a> {
     Braced(Vec<TokenData<'a>>),
     Tuple(Vec<TokenData<'a>>),
 
-    CodeStr(CodeStr<&'a str>),
+    CodeStr(TokenStr<'a>),
     Alphanumeric(&'a str),
 }
 
@@ -197,7 +200,7 @@ fn try_symbol(text: &mut &str) -> Option<Token<'static>> {
     None
 }
 
-fn try_string<'a>(text: &mut &'a str) -> Result<Option<CodeStr<&'a str>>, ()> {
+fn try_string<'a>(text: &mut &'a str) -> Result<Option<TokenStr<'a>>, ()> {
     if text.starts_with('\'') {
         // literal string
         match parse_string(text, false) {
@@ -261,7 +264,7 @@ fn try_alphanumeric<'a>(text: &mut &'a str) -> Option<Token<'a>> {
     Some(token)
 }
 
-fn parse_string<'a>(text: &mut &'a str, format: bool) -> Option<CodeStr<&'a str>> {
+fn parse_string<'a>(text: &mut &'a str, format: bool) -> Option<TokenStr<'a>> {
     let mut iter = text.chars();
     let mut dyn_parts = Vec::new();
     let mut lit_end = String::new();
@@ -291,9 +294,13 @@ fn parse_string<'a>(text: &mut &'a str, format: bool) -> Option<CodeStr<&'a str>
                 }
 
                 let local = &text[start..end];
+                let mut path = local.split('.');
+                let local = path.next().unwrap();
+                let fields = path.collect();
 
                 let dyn_part = DynPart {
                     prefix: lit_end.as_str().into(),
+                    fields,
                     local,
                 };
 

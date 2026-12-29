@@ -21,13 +21,13 @@ pub enum Expression {
     Assignment(Box<Expression>, Box<Expression>, Option<NameIndex>),
     Method(Box<Expression>, NameIndex, Vec<Expression>),
     If(Vec<(Expression, Block)>, Option<Block>),
+    ConstStr(CodeStr<LocalIndex, NameIndex>),
     FnCall(Box<Expression>, Vec<Expression>),
     Index(Box<Expression>, Box<Expression>),
     Match(Box<Expression>, Vec<MatchArm>),
     Field(Box<Expression>, NameIndex),
     Struct(TypeIndex, Vec<Expression>),
     Map(Vec<(NameIndex, Expression)>),
-    ConstStr(CodeStr<LocalIndex>),
     Array(Vec<Expression>),
     Const(ConstIndex),
     Local(LocalIndex),
@@ -510,8 +510,15 @@ impl Engine {
 
                     let frame_offset = self.frames.last().unwrap_or(&0);
                     let index = *frame_offset + part.local;
-                    let (this, _spec) = &self.locals[index];
-                    let tmp = self.method(this.clone(), self.context.names.dump, [])?;
+                    let (subject, _spec) = &self.locals[index];
+                    let mut subject = subject.clone();
+
+                    for field in &part.fields {
+                        let p = [BuiltIn::Name(*field).into()];
+                        subject = self.method(subject, self.context.names.get, p)?;
+                    }
+
+                    let tmp = self.method(subject, self.context.names.dump, [])?;
 
                     let BuiltIn::Str(i, _rc) = &tmp.built_in else {
                         let msg = "dump method returned non-string";

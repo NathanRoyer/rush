@@ -1213,12 +1213,19 @@ impl Parser {
                 let mut dyn_parts = Vec::new();
 
                 for in_part in &data.dyn_parts {
+                    let mut fields = Vec::with_capacity(in_part.fields.len());
+
+                    for in_field in &in_part.fields {
+                        fields.push(self.context.names.get(in_field));
+                    }
+
                     let Some(local) = self.find_local(in_part.local) else {
                         return self.error("no such local variable");
                     };
 
                     let out_part = DynPart {
                         prefix: in_part.prefix.clone(),
+                        fields,
                         local,
                     };
 
