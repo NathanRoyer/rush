@@ -1,5 +1,7 @@
 # Summary
 
+- [Overview](./0.overview.md)
+
 - [Value Types](./1.0.types.md)
 	- [The Void Type](./1.1.the-void-type.md)
 	- [Primitive Types](./1.2.primitives.md)
@@ -22,7 +24,7 @@
 - [Built-In Functions](./3.0.built-in-functions.md)
 
 - [Standard Library](./4.0.stdlib.md)
-	- [Textual Logging](./4.1.logging.md)
+	- [Logging APIs](./4.1.logging.md)
 	- [Number APIs](./4.2.number-api.md)
 	- [String APIs](./4.3.string-api.md)
 	- [Vector APIs](./4.4.vector-api.md)
