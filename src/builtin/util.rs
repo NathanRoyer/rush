@@ -250,6 +250,10 @@ fn first_class_map(this: &Value) -> bool {
 }
 
 pub fn get(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+    if parameters.len() == 3 {
+        return substring(engine, parameters);
+    }
+
     let [this, index] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
@@ -534,7 +538,7 @@ pub fn find(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     Ok(Value::from(built_in))
 }
 
-pub fn copy_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+pub fn substring(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [this, start, stop] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };
@@ -557,12 +561,10 @@ pub fn copy_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
         return Ok(Value::from(BuiltIn::None));
     };
 
-    let new_string = engine.stores.new_string(excerpt.into());
-    engine.collect_value_vec(parameters);
-    Ok(new_string)
+    Ok(engine.stores.new_string(excerpt.into()))
 }
 
-pub fn cut_str(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
+pub fn str_remove(engine: &mut Engine, parameters: Vec<Value>) -> FuncRes {
     let [this, start, stop] = parameters.as_slice() else {
         return Err(Panic::new("bad parameters", []));
     };

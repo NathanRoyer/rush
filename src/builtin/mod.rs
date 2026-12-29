@@ -10,12 +10,12 @@ pub use store::{Stores, ValueMap, StrIndex, VecIndex, MapIndex, RefCount};
 pub use util::{dump, map_find};
 
 use util::{type_of, println, dump_entry, get, set, ordering};
-use util::{push, len, has, nth, find, copy_str, cut_str};
-use math::{add, subtract, multiply, divide, clamp, abs};
-
-use math::{OP_ROUND, OP_FLOOR, OP_FRACT, OP_CEIL, f64_op};
+use util::{push, len, has, nth, find, str_remove};
 use util::{BOOL_AND, BOOL_XOR, BOOL_OR, bool_op};
 use util::{T_F64, T_REG, T_INT, num_from};
+
+use math::{OP_ROUND, OP_FLOOR, OP_FRACT, OP_CEIL, f64_op};
+use math::{add, subtract, multiply, divide, clamp, abs};
 
 mod store;
 mod math;
@@ -82,8 +82,7 @@ pub fn init(ctx: &mut Context) {
     ctx.built_in_funcs.insert("len", len);
     ctx.built_in_funcs.insert("has", has);
     ctx.built_in_funcs.insert("find", find);
-    ctx.built_in_funcs.insert("copy", copy_str);
-    ctx.built_in_funcs.insert("cut", cut_str);
+    ctx.built_in_funcs.insert("remove", str_remove);
 
     ctx.built_in_funcs.insert("and", bool_op::<BOOL_AND>);
     ctx.built_in_funcs.insert("xor", bool_op::<BOOL_XOR>);
